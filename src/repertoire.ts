@@ -5,6 +5,7 @@
 // are the model's (docs/ai-proficiency-model.md). Pure: the caller reads the log and passes `today`.
 
 import { GATED_SHIP_SEQUENCE } from "./ship-sequence.js";
+import type { RepertoireSection } from "./types.js";
 
 export type Row = Record<string, unknown>;
 
@@ -682,7 +683,7 @@ export function repertoireSection(
   rows: unknown[],
   today: Date,
   windows = false,
-): Record<string, unknown> {
+): RepertoireSection {
   const { windowed, days, versions, undecided } = readWindow(rows, today);
   // No sessions is not zero sessions' worth of practice: there is nothing to say yet.
   if (windowed.length === 0) return { enabled: false, reason: "insufficient_data" };
