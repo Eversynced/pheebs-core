@@ -1,0 +1,3357 @@
+{
+  "cases": [
+    {
+      "name": "no session inside the window: the day before it opens and a manual scan do not count",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-09-23T23:59:59.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "before",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-10-20T10:00:00.000Z",
+          "source": "hook",
+          "event": "artifact_found",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "scan",
+          "version": "1.4.0",
+          "artifact_type": "context_file"
+        }
+      ],
+      "expected": {
+        "enabled": false,
+        "reason": "insufficient_data"
+      }
+    },
+    {
+      "name": "one active week: counts are reported, placement is withheld",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "pre",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-10-19T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "w1",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-10-19T09:01:00.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "w1",
+          "version": "1.4.0",
+          "command_name": "review"
+        },
+        {
+          "timestamp": "2026-10-19T09:02:00.000Z",
+          "source": "hook",
+          "event": "subagent_spawned",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "w1",
+          "version": "1.4.0",
+          "agent_type": "reviewer"
+        },
+        {
+          "timestamp": "2026-10-20T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "w2",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-10-20T09:01:00.000Z",
+          "source": "hook",
+          "event": "context_compacted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "w2",
+          "version": "1.4.0",
+          "trigger_type": "auto"
+        },
+        {
+          "timestamp": "2026-10-20T09:02:00.000Z",
+          "source": "hook",
+          "event": "context_compacted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "w2",
+          "version": "1.4.0",
+          "trigger_type": "manual"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 2,
+        "active_weeks": 1,
+        "artifact_breadth": 1,
+        "compaction": {
+          "auto": 1,
+          "manual": 1
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "insufficient_data"
+          },
+          {
+            "name": "Artifacts",
+            "state": "insufficient_data"
+          },
+          {
+            "name": "MCP",
+            "state": "insufficient_data"
+          },
+          {
+            "name": "Evals",
+            "state": "insufficient_data"
+          },
+          {
+            "name": "Context management",
+            "state": "insufficient_data"
+          },
+          {
+            "name": "Orchestration",
+            "state": "insufficient_data"
+          }
+        ]
+      }
+    },
+    {
+      "name": "window edges: the first window day counts, the day before does not, and a version first seen on the cutoff day is judged",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-09-23T23:59:59.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "edge-out",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-09-23T23:59:59.500Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "edge-out",
+          "version": "1.4.0",
+          "command_name": "deploy"
+        },
+        {
+          "timestamp": "2026-09-23T23:59:59.900Z",
+          "source": "hook",
+          "event": "subagent_spawned",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "edge-out",
+          "version": "1.4.0",
+          "agent_type": "planner"
+        },
+        {
+          "timestamp": "2026-09-24T00:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "edge-in",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-09-24T00:00:01.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "edge-in",
+          "version": "1.4.0",
+          "command_name": "review"
+        },
+        {
+          "timestamp": "2026-10-21T11:59:59.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "today",
+          "version": "1.4.0",
+          "model": "claude-sonnet-5-20260101"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 2,
+        "active_weeks": 2,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 22
+        },
+        "artifact_breadth": 1,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "adopted",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "adopted",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 2,
+        "active_weeks": 2,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 21
+        },
+        "artifact_breadth": 1,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "adopted",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "adopted",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "two harnesses: recurring over the last four active weeks, patterns, and a ship whose test ran before the window",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "cc-pre",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-08-03T11:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "cx-pre",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-09-23T22:00:00.000Z",
+          "source": "hook",
+          "event": "tool_use_completed",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "span",
+          "version": "1.4.0",
+          "tool_intent": "test_run"
+        },
+        {
+          "timestamp": "2026-09-24T01:00:00.000Z",
+          "source": "hook",
+          "event": "tool_use_completed",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "span",
+          "version": "1.4.0",
+          "tool_intent": "vcs",
+          "vcs_action": "commit"
+        },
+        {
+          "timestamp": "2026-09-29T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "cc-a",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-09-29T10:01:00.000Z",
+          "source": "hook",
+          "event": "subagent_spawned",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "cc-a",
+          "version": "1.4.0",
+          "agent_type": "Explore"
+        },
+        {
+          "timestamp": "2026-10-06T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "cc-b",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-10-06T10:01:00.000Z",
+          "source": "hook",
+          "event": "subagent_spawned",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "cc-b",
+          "version": "1.4.0",
+          "agent_type": "reviewer",
+          "role": "review"
+        },
+        {
+          "timestamp": "2026-10-13T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "cc-c",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-10-13T10:01:00.000Z",
+          "source": "hook",
+          "event": "subagent_spawned",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "cc-c",
+          "version": "1.4.0",
+          "agent_type": "planner"
+        },
+        {
+          "timestamp": "2026-10-13T10:02:00.000Z",
+          "source": "hook",
+          "event": "context_compacted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "cc-c",
+          "version": "1.4.0",
+          "trigger_type": "manual"
+        },
+        {
+          "timestamp": "2026-10-20T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "cx-d",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-10-20T10:01:00.000Z",
+          "source": "hook",
+          "event": "context_compacted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "cx-d",
+          "version": "1.4.0",
+          "trigger_type": "auto"
+        },
+        {
+          "timestamp": "2026-10-20T10:02:00.000Z",
+          "source": "hook",
+          "event": "compaction_completed",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "cx-d",
+          "version": "1.4.0",
+          "trigger_type": "auto"
+        },
+        {
+          "timestamp": "2026-10-20T10:03:00.000Z",
+          "source": "hook",
+          "event": "tool_use_failed",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "cx-d",
+          "version": "1.4.0",
+          "tool_intent": "test_run"
+        },
+        {
+          "timestamp": "2026-10-20T10:04:00.000Z",
+          "source": "hook",
+          "event": "tool_use_completed",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "cx-d",
+          "version": "1.4.0",
+          "tool_intent": "edit"
+        },
+        {
+          "timestamp": "2026-10-20T10:05:00.000Z",
+          "source": "hook",
+          "event": "tool_use_completed",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "cx-d",
+          "version": "1.4.0",
+          "tool_intent": "test_run"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 5,
+        "active_weeks": 5,
+        "coverage_index": {
+          "recurring": 1,
+          "applicable": 22
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 1,
+          "manual": 1
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "insufficient_data",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "adopted",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "adopted",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "recurring",
+            "recurring_share": 0.2
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 5,
+        "active_weeks": 5,
+        "coverage_index": {
+          "recurring": 1,
+          "applicable": 21
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 1,
+          "manual": 1
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "insufficient_data",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "adopted",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "adopted",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "recurring",
+            "recurring_share": 0.2
+          }
+        ]
+      }
+    },
+    {
+      "name": "Codex only, upgraded inside the window: practices that need the new version wait, n/a ones leave the index",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "pre",
+          "version": "0.12.0",
+          "model": "gpt-5-codex"
+        },
+        {
+          "timestamp": "2026-10-06T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "u1",
+          "version": "0.15.0",
+          "model": "gpt-5-codex"
+        },
+        {
+          "timestamp": "2026-10-06T09:01:00.000Z",
+          "source": "hook",
+          "event": "tool_use_completed",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "u1",
+          "version": "0.15.0",
+          "tool_intent": "test_run"
+        },
+        {
+          "timestamp": "2026-10-06T09:02:00.000Z",
+          "source": "hook",
+          "event": "tool_use_completed",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "u1",
+          "version": "0.15.0",
+          "tool_name": "mcp__linear__list_issues",
+          "mcp_server_name": "linear"
+        },
+        {
+          "timestamp": "2026-10-13T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "u2",
+          "version": "0.15.0",
+          "start_source": "resume"
+        },
+        {
+          "timestamp": "2026-10-13T09:01:00.000Z",
+          "source": "hook",
+          "event": "tool_use_completed",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "u2",
+          "version": "0.15.0",
+          "tool_intent": "test_run"
+        },
+        {
+          "timestamp": "2026-10-20T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "u3",
+          "version": "0.15.0"
+        },
+        {
+          "timestamp": "2026-10-20T09:01:00.000Z",
+          "source": "hook",
+          "event": "tool_use_completed",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "codex",
+          "session_id": "u3",
+          "version": "0.15.0",
+          "tool_intent": "test_run"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 3,
+        "active_weeks": 3,
+        "coverage_index": {
+          "recurring": 1,
+          "applicable": 8
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "insufficient_data"
+          },
+          {
+            "name": "MCP",
+            "state": "insufficient_data"
+          },
+          {
+            "name": "Evals",
+            "state": "recurring",
+            "recurring_share": 0.3333333333333333
+          },
+          {
+            "name": "Context management",
+            "state": "adopted",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 3,
+        "active_weeks": 3,
+        "coverage_index": {
+          "recurring": 1,
+          "applicable": 7
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "insufficient_data"
+          },
+          {
+            "name": "MCP",
+            "state": "insufficient_data"
+          },
+          {
+            "name": "Evals",
+            "state": "recurring",
+            "recurring_share": 0.3333333333333333
+          },
+          {
+            "name": "Context management",
+            "state": "adopted",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "split-phase delivery is judged only from client 1.0.0, so a 0.9.5 client leaves it out of the index",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "pre",
+          "version": "0.9.5"
+        },
+        {
+          "timestamp": "2026-10-06T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s0",
+          "version": "0.9.5"
+        },
+        {
+          "timestamp": "2026-10-13T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s1",
+          "version": "0.9.5"
+        },
+        {
+          "timestamp": "2026-10-20T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s2",
+          "version": "0.9.5"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 3,
+        "active_weeks": 3,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 14
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "insufficient_data",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 3,
+        "active_weeks": 3,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 13
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "insufficient_data",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "split-phase delivery: a plan on one model, a deliberate switch, then execution on another, three weeks running",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "pre",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-10-06T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s0",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-06T10:01:00.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s0",
+          "version": "1.4.0",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-06T10:02:00.000Z",
+          "source": "hook",
+          "event": "model_switched",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s0",
+          "version": "1.4.0",
+          "from_model": "claude-opus-5",
+          "to_model": "claude-sonnet-5",
+          "switch_source": "command"
+        },
+        {
+          "timestamp": "2026-10-06T10:03:00.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s0",
+          "version": "1.4.0",
+          "permission_mode": "default"
+        },
+        {
+          "timestamp": "2026-10-13T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s1",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-13T10:01:00.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s1",
+          "version": "1.4.0",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-13T10:02:00.000Z",
+          "source": "hook",
+          "event": "model_switched",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s1",
+          "version": "1.4.0",
+          "from_model": "claude-opus-5",
+          "to_model": "claude-sonnet-5",
+          "switch_source": "command"
+        },
+        {
+          "timestamp": "2026-10-13T10:03:00.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s1",
+          "version": "1.4.0",
+          "permission_mode": "default"
+        },
+        {
+          "timestamp": "2026-10-20T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s2",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-20T10:01:00.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s2",
+          "version": "1.4.0",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-20T10:02:00.000Z",
+          "source": "hook",
+          "event": "model_switched",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s2",
+          "version": "1.4.0",
+          "from_model": "claude-opus-5",
+          "to_model": "claude-sonnet-5",
+          "switch_source": "command"
+        },
+        {
+          "timestamp": "2026-10-20T10:03:00.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s2",
+          "version": "1.4.0",
+          "permission_mode": "default"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 3,
+        "active_weeks": 3,
+        "coverage_index": {
+          "recurring": 3,
+          "applicable": 22
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0.5
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 3,
+        "active_weeks": 3,
+        "coverage_index": {
+          "recurring": 3,
+          "applicable": 21
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0.6
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "split-phase delivery: a plan on a model nothing names reads Unobserved",
+      "known_divergence": true,
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "pre",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-10-06T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s0",
+          "version": "1.4.0",
+          "start_source": "resume"
+        },
+        {
+          "timestamp": "2026-10-06T10:01:00.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s0",
+          "version": "1.4.0",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-06T10:02:00.000Z",
+          "source": "hook",
+          "event": "model_switched",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s0",
+          "version": "1.4.0",
+          "to_model": "claude-sonnet-5",
+          "switch_source": "picker"
+        },
+        {
+          "timestamp": "2026-10-06T10:03:00.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s0",
+          "version": "1.4.0",
+          "permission_mode": "default"
+        },
+        {
+          "timestamp": "2026-10-13T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s1",
+          "version": "1.4.0",
+          "start_source": "resume"
+        },
+        {
+          "timestamp": "2026-10-13T10:01:00.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s1",
+          "version": "1.4.0",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-13T10:02:00.000Z",
+          "source": "hook",
+          "event": "model_switched",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s1",
+          "version": "1.4.0",
+          "to_model": "claude-sonnet-5",
+          "switch_source": "picker"
+        },
+        {
+          "timestamp": "2026-10-13T10:03:00.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s1",
+          "version": "1.4.0",
+          "permission_mode": "default"
+        },
+        {
+          "timestamp": "2026-10-20T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s2",
+          "version": "1.4.0",
+          "start_source": "resume"
+        },
+        {
+          "timestamp": "2026-10-20T10:01:00.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s2",
+          "version": "1.4.0",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-20T10:02:00.000Z",
+          "source": "hook",
+          "event": "model_switched",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s2",
+          "version": "1.4.0",
+          "to_model": "claude-sonnet-5",
+          "switch_source": "picker"
+        },
+        {
+          "timestamp": "2026-10-20T10:03:00.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s2",
+          "version": "1.4.0",
+          "permission_mode": "default"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 3,
+        "active_weeks": 3,
+        "coverage_index": {
+          "recurring": 3,
+          "applicable": 21
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "insufficient_data",
+            "recurring_share": 0.4
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "recurring",
+            "recurring_share": 0.5
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "multi-model use: Cursor's default and unknown name no model, so one real model is not two",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "pre",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-09-29T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m0",
+          "version": "1.4.0",
+          "model": "default"
+        },
+        {
+          "timestamp": "2026-10-06T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m1",
+          "version": "1.4.0",
+          "model": "Unknown"
+        },
+        {
+          "timestamp": "2026-10-13T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m2",
+          "version": "1.4.0",
+          "model": "DEFAULT"
+        },
+        {
+          "timestamp": "2026-10-20T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m3",
+          "version": "1.4.0",
+          "model": "grok-4.7-high"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 17
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 16
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "multi-model use: one model's effort, speed, quantization and prefix spellings are one model",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "pre",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-09-29T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m0",
+          "version": "1.4.0",
+          "model": "grok-4.7"
+        },
+        {
+          "timestamp": "2026-10-06T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m1",
+          "version": "1.4.0",
+          "model": "grok-4.7-high"
+        },
+        {
+          "timestamp": "2026-10-13T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m2",
+          "version": "1.4.0",
+          "model": "grok-4.7-mxfp8-high"
+        },
+        {
+          "timestamp": "2026-10-20T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m3",
+          "version": "1.4.0",
+          "model": "cursor-grok-4.7-high-fast"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 17
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 16
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "multi-model use: two models stay two once their spellings merge, and a Claude id is left as it is",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "pre",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-09-29T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m0",
+          "version": "1.4.0",
+          "model": "cursor-grok-4.5-high"
+        },
+        {
+          "timestamp": "2026-10-06T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m1",
+          "version": "1.4.0",
+          "model": "grok-4.7-high"
+        },
+        {
+          "timestamp": "2026-10-13T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m2",
+          "version": "1.4.0",
+          "model": "claude-opus-5-5"
+        },
+        {
+          "timestamp": "2026-10-20T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m3",
+          "version": "1.4.0",
+          "model": "claude-haiku-5-5"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 17
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "adopted",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 16
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "adopted",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "multi-model use: no model observed in the window reads Insufficient data, not Unobserved",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "pre",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-09-29T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m0",
+          "version": "1.4.0",
+          "model": "default"
+        },
+        {
+          "timestamp": "2026-10-06T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m1",
+          "version": "1.4.0",
+          "model": "unknown"
+        },
+        {
+          "timestamp": "2026-10-13T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m2",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-10-20T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "cursor",
+          "session_id": "m3",
+          "version": "1.4.0",
+          "model": ""
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 16
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "insufficient_data",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 15
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "insufficient_data",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "subagent model: a model chosen for a subagent on a finished tool call is a second model",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "pre",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-09-29T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s0",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-06T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s1",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-13T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s2",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-20T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s3",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-20T09:01:00.000Z",
+          "source": "hook",
+          "event": "tool_use_completed",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s3",
+          "version": "1.4.0",
+          "subagent_model": "claude-haiku-5-5"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 22
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "adopted",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 21
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "adopted",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "subagent model: the same value on any other event is not counted",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "pre",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-09-29T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s0",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-06T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s1",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-13T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s2",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-20T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s3",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-20T09:01:00.000Z",
+          "source": "hook",
+          "event": "subagent_spawned",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s3",
+          "version": "1.4.0",
+          "subagent_model": "claude-haiku-5-5"
+        },
+        {
+          "timestamp": "2026-10-20T09:02:00.000Z",
+          "source": "hook",
+          "event": "tool_use_failed",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s3",
+          "version": "1.4.0",
+          "subagent_model": "claude-haiku-5-5"
+        },
+        {
+          "timestamp": "2026-10-20T09:03:00.000Z",
+          "source": "hook",
+          "event": "prompt_submitted",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s3",
+          "version": "1.4.0",
+          "subagent_model": "claude-haiku-5-5"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 22
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "adopted",
+            "recurring_share": 0
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 21
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "adopted",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "subagent model: default names no model, so it is not a second one",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "pre",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-09-29T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s0",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-06T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s1",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-13T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s2",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-20T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s3",
+          "version": "1.4.0",
+          "model": "claude-opus-5"
+        },
+        {
+          "timestamp": "2026-10-20T09:01:00.000Z",
+          "source": "hook",
+          "event": "tool_use_completed",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s3",
+          "version": "1.4.0",
+          "subagent_model": "default"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 22
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 21
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "subagent model: a variant of the session's model merges with it",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "pre",
+          "version": "1.4.0"
+        },
+        {
+          "timestamp": "2026-09-29T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s0",
+          "version": "1.4.0",
+          "model": "claude-opus-5[1m]"
+        },
+        {
+          "timestamp": "2026-10-06T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s1",
+          "version": "1.4.0",
+          "model": "claude-opus-5[1m]"
+        },
+        {
+          "timestamp": "2026-10-13T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s2",
+          "version": "1.4.0",
+          "model": "claude-opus-5[1m]"
+        },
+        {
+          "timestamp": "2026-10-20T09:00:00.000Z",
+          "source": "hook",
+          "event": "session_started",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s3",
+          "version": "1.4.0",
+          "model": "claude-opus-5[1m]"
+        },
+        {
+          "timestamp": "2026-10-20T09:01:00.000Z",
+          "source": "hook",
+          "event": "tool_use_completed",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "session_id": "s3",
+          "version": "1.4.0",
+          "subagent_model": "claude-opus-5-20260101"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 22
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 4,
+        "active_weeks": 4,
+        "coverage_index": {
+          "recurring": 0,
+          "applicable": 21
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "split-phase delivery: a plan on one model, then a subagent on another, three weeks running",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "pre"
+        },
+        {
+          "timestamp": "2026-10-06T10:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "s0",
+          "model": "claude-opus-5[1m]"
+        },
+        {
+          "timestamp": "2026-10-06T10:01:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "prompt_submitted",
+          "session_id": "s0",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-06T10:02:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "tool_use_completed",
+          "session_id": "s0",
+          "tool_name": "Agent",
+          "permission_mode": "acceptEdits",
+          "subagent_model": "claude-sonnet-5",
+          "agent_type": "implementer"
+        },
+        {
+          "timestamp": "2026-10-06T11:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "t0",
+          "model": "claude-sonnet-5"
+        },
+        {
+          "timestamp": "2026-10-13T10:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "s1",
+          "model": "claude-opus-5[1m]"
+        },
+        {
+          "timestamp": "2026-10-13T10:01:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "prompt_submitted",
+          "session_id": "s1",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-13T10:02:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "tool_use_completed",
+          "session_id": "s1",
+          "tool_name": "Agent",
+          "permission_mode": "acceptEdits",
+          "subagent_model": "claude-sonnet-5",
+          "agent_type": "implementer"
+        },
+        {
+          "timestamp": "2026-10-13T11:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "t1",
+          "model": "claude-sonnet-5"
+        },
+        {
+          "timestamp": "2026-10-20T10:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "s2",
+          "model": "claude-opus-5[1m]"
+        },
+        {
+          "timestamp": "2026-10-20T10:01:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "prompt_submitted",
+          "session_id": "s2",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-20T10:02:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "tool_use_completed",
+          "session_id": "s2",
+          "tool_name": "Agent",
+          "permission_mode": "acceptEdits",
+          "subagent_model": "claude-sonnet-5",
+          "agent_type": "implementer"
+        },
+        {
+          "timestamp": "2026-10-20T11:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "t2",
+          "model": "claude-sonnet-5"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 6,
+        "active_weeks": 3,
+        "coverage_index": {
+          "recurring": 4,
+          "applicable": 22
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "recurring",
+            "recurring_share": 0.6666666666666666
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 6,
+        "active_weeks": 3,
+        "coverage_index": {
+          "recurring": 4,
+          "applicable": 21
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "recurring",
+            "recurring_share": 0.8
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "split-phase delivery: a subagent on the planning model under another spelling is not a split",
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "pre"
+        },
+        {
+          "timestamp": "2026-10-06T10:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "s0",
+          "model": "claude-opus-5[1m]"
+        },
+        {
+          "timestamp": "2026-10-06T10:01:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "prompt_submitted",
+          "session_id": "s0",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-06T10:02:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "tool_use_completed",
+          "session_id": "s0",
+          "tool_name": "Agent",
+          "permission_mode": "acceptEdits",
+          "subagent_model": "claude-opus-5-20260101",
+          "agent_type": "implementer"
+        },
+        {
+          "timestamp": "2026-10-13T10:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "s1",
+          "model": "claude-opus-5[1m]"
+        },
+        {
+          "timestamp": "2026-10-13T10:01:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "prompt_submitted",
+          "session_id": "s1",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-13T10:02:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "tool_use_completed",
+          "session_id": "s1",
+          "tool_name": "Agent",
+          "permission_mode": "acceptEdits",
+          "subagent_model": "claude-opus-5-20260101",
+          "agent_type": "implementer"
+        },
+        {
+          "timestamp": "2026-10-20T10:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "s2",
+          "model": "claude-opus-5[1m]"
+        },
+        {
+          "timestamp": "2026-10-20T10:01:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "prompt_submitted",
+          "session_id": "s2",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-20T10:02:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "tool_use_completed",
+          "session_id": "s2",
+          "tool_name": "Agent",
+          "permission_mode": "acceptEdits",
+          "subagent_model": "claude-opus-5-20260101",
+          "agent_type": "implementer"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 3,
+        "active_weeks": 3,
+        "coverage_index": {
+          "recurring": 2,
+          "applicable": 22
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0.3333333333333333
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 3,
+        "active_weeks": 3,
+        "coverage_index": {
+          "recurring": 2,
+          "applicable": 21
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0.4
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "split-phase delivery: a subagent after a plan on a model nothing names is undecided",
+      "client_only": true,
+      "today": "2026-10-21T12:00:00.000Z",
+      "events": [
+        {
+          "timestamp": "2026-08-03T10:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "pre"
+        },
+        {
+          "timestamp": "2026-10-06T10:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "s0",
+          "start_source": "resume"
+        },
+        {
+          "timestamp": "2026-10-06T10:01:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "prompt_submitted",
+          "session_id": "s0",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-06T10:02:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "tool_use_completed",
+          "session_id": "s0",
+          "tool_name": "Agent",
+          "permission_mode": "acceptEdits",
+          "subagent_model": "claude-sonnet-5",
+          "agent_type": "implementer"
+        },
+        {
+          "timestamp": "2026-10-06T11:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "t0",
+          "model": "claude-sonnet-5"
+        },
+        {
+          "timestamp": "2026-10-13T10:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "s1",
+          "start_source": "resume"
+        },
+        {
+          "timestamp": "2026-10-13T10:01:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "prompt_submitted",
+          "session_id": "s1",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-13T10:02:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "tool_use_completed",
+          "session_id": "s1",
+          "tool_name": "Agent",
+          "permission_mode": "acceptEdits",
+          "subagent_model": "claude-sonnet-5",
+          "agent_type": "implementer"
+        },
+        {
+          "timestamp": "2026-10-13T11:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "t1",
+          "model": "claude-sonnet-5"
+        },
+        {
+          "timestamp": "2026-10-20T10:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "s2",
+          "start_source": "resume"
+        },
+        {
+          "timestamp": "2026-10-20T10:01:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "prompt_submitted",
+          "session_id": "s2",
+          "permission_mode": "plan"
+        },
+        {
+          "timestamp": "2026-10-20T10:02:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "tool_use_completed",
+          "session_id": "s2",
+          "tool_name": "Agent",
+          "permission_mode": "acceptEdits",
+          "subagent_model": "claude-sonnet-5",
+          "agent_type": "implementer"
+        },
+        {
+          "timestamp": "2026-10-20T11:00:00.000Z",
+          "source": "hook",
+          "developer": "local-dev",
+          "codebase": "acme/app",
+          "ai_tool": "claude_code",
+          "version": "1.4.0",
+          "event": "session_started",
+          "session_id": "t2",
+          "model": "claude-sonnet-5"
+        }
+      ],
+      "expected": {
+        "enabled": true,
+        "sessions": 6,
+        "active_weeks": 3,
+        "coverage_index": {
+          "recurring": 3,
+          "applicable": 21
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0.4
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "recurring",
+            "recurring_share": 0.5
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ],
+        "unknown_model_sessions": 3
+      },
+      "client_expected": {
+        "enabled": true,
+        "sessions": 6,
+        "active_weeks": 3,
+        "coverage_index": {
+          "recurring": 3,
+          "applicable": 20
+        },
+        "artifact_breadth": 0,
+        "compaction": {
+          "auto": 0,
+          "manual": 0
+        },
+        "competencies": [
+          {
+            "name": "Models",
+            "state": "unobserved",
+            "recurring_share": 0.5
+          },
+          {
+            "name": "Artifacts",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "MCP",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Evals",
+            "state": "unobserved",
+            "recurring_share": 0
+          },
+          {
+            "name": "Context management",
+            "state": "recurring",
+            "recurring_share": 0.5
+          },
+          {
+            "name": "Orchestration",
+            "state": "unobserved",
+            "recurring_share": 0
+          }
+        ],
+        "unknown_model_sessions": 3
+      }
+    }
+  ]
+}
