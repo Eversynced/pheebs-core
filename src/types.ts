@@ -38,7 +38,7 @@ export interface LocalReport {
 }
 
 export interface ReportOptions {
-  /** Window for verification coverage; repertoire runs over its own four weeks. */
+  /** Whole days of at least 1 for verification coverage; repertoire runs over its own four weeks. */
   days: number;
   /** Passed in, never read from a clock, so the same events give the same report. */
   today: Date;

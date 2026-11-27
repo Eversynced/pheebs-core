@@ -2,7 +2,7 @@
 
 The report logic of [pheebs](https://github.com/Eversynced/pheebs), with no I/O: events in, report JSON out. The package reads no file, makes no request, reads no clock and no platform. The caller passes all of it in.
 
-Private for now (`"private": true`); it is not published to npm.
+Private (`"private": true`) and not published to npm.
 
 ## API
 

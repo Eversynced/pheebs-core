@@ -1,8 +1,8 @@
 // Layer 1 from rows of the local log, under the same definitions a backend computing the
 // `repertoire` section uses, so a number means the same thing whichever one produced it. The
 // practices, their detectors and the per-harness table are the registry's
-// (docs/ai-proficiency-model-practice-and-signal-registry.md); the states, the window and placement
-// are the model's (docs/ai-proficiency-model.md). Pure: the caller reads the log and passes `today`.
+// (docs/ai-proficiency-model-practice-and-signal-registry.md in github.com/Eversynced/pheebs); the
+// states, the window and placement are the model's (docs/ai-proficiency-model.md there). Pure: the caller reads the log and passes `today`.
 
 import { GATED_SHIP_SEQUENCE } from "./ship-sequence.js";
 import type { RepertoireSection } from "./types.js";

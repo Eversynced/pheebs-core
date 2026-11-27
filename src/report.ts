@@ -10,14 +10,16 @@ import { verificationCoverage } from "./verification.js";
 export const REPORT_SCHEMA_VERSION = "1";
 
 /**
- * The report a backend's `/insights` would answer, built from events alone, in the same shape so
- * the same normalize and render code draws it. `local` marks it for a script reading the JSON.
+ * The report a backend's `/insights` would answer, built from events alone, in the shape of a
+ * backend's insights answer, so one reader can draw either. `local` marks it for a script reading the JSON.
  *
  * Of the judgement signals only verification coverage can come from the events, since its checks
  * are tool events. The other four rest on prompt labels from a classifier and on telemetry
  * exported to a backend. `unavailable` names why each one is missing.
  *
- * Rows are untrusted: one of the wrong shape is skipped, never thrown on.
+ * Rows are untrusted: one of the wrong shape is skipped, never thrown on. The options are the
+ * caller's to get right: `days` a whole number of at least 1 and `today` a valid date, or the
+ * date arithmetic throws a RangeError.
  */
 export function buildLocalReport(
   events: readonly unknown[],

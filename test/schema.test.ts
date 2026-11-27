@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildLocalReport, REPORT_SCHEMA_VERSION } from "../src/index.js";
 
+const TODAY = new Date("2026-10-19T12:00:00Z");
+
 type Schema = Record<string, unknown>;
 
 const read = (...parts: string[]) =>
@@ -37,6 +39,9 @@ function conforms(value: unknown, s: Schema): boolean {
     return (s.oneOf as Schema[]).filter((branch) => conforms(value, branch)).length === 1;
   }
   const isObject = typeof value === "object" && value !== null && !Array.isArray(value);
+  if (s.type && !["object", "array", "integer", "number", "string"].includes(s.type as string)) {
+    throw new Error(`unsupported type ${s.type}`);
+  }
   if (s.type === "object") {
     if (!isObject) return false;
     const props = (s.properties ?? {}) as Record<string, Schema>;
@@ -49,11 +54,12 @@ function conforms(value: unknown, s: Schema): boolean {
   if (s.type === "array") {
     const items = value as unknown[];
     if (!Array.isArray(value)) return false;
+    if (!s.items) throw new Error("array schema without items");
     if (typeof s.minItems === "number" && items.length < s.minItems) return false;
     return items.every((item) => conforms(item, s.items as Schema));
   }
   if (s.type === "integer" && !Number.isInteger(value)) return false;
-  if (s.type === "number" && typeof value !== "number") return false;
+  if (s.type === "number" && !Number.isFinite(value)) return false;
   if (s.type === "string" && typeof value !== "string") return false;
   if (typeof value === "number") {
     if (typeof s.minimum === "number" && value < s.minimum) return false;
@@ -72,7 +78,7 @@ describe("the local report schema", () => {
   });
 
   it("accepts the report of an empty log", () => {
-    const empty = buildLocalReport([], { days: 30, today: new Date("2026-10-19T12:00:00Z") });
+    const empty = buildLocalReport([], { days: 30, today: TODAY });
     expect(conforms(empty, schema)).toBe(true);
   });
 
@@ -85,5 +91,72 @@ describe("the local report schema", () => {
     const golden = read("fixtures", "local-report-golden.json");
     golden.sections.repertoire = { enabled: false, reason: "insufficient_data", sessions: 1 };
     expect(conforms(golden, schema)).toBe(false);
+  });
+
+  it("accepts the report of every case in the parity fixture", () => {
+    const { cases } = read("fixtures", "repertoire-parity.json") as {
+      cases: { today: string; events: unknown[] }[];
+    };
+    expect(cases.length).toBeGreaterThan(0);
+    for (const { today, events } of cases) {
+      expect(conforms(buildLocalReport(events, { days: 30, today: new Date(today) }), schema)).toBe(
+        true,
+      );
+    }
+  });
+
+  it("accepts a withheld coverage and a coverage with no trend", () => {
+    const at = (day: string, hour: number, event: string, extra = {}) => ({
+      timestamp: `${day}T${hour}:00:00.000Z`,
+      event,
+      ai_tool: "claude_code",
+      session_id: "s",
+      ...extra,
+    });
+    const edit = at("2026-10-19", 10, "tool_use_completed", { tool_intent: "edit" });
+    const asked = at("2026-10-19", 11, "prompt_submitted", {
+      requests_verification: "true",
+      classifier_version: "v1",
+    });
+    const ran = at("2026-10-19", 11, "tool_use_completed", { tool_intent: "test_run" });
+
+    const withheld = buildLocalReport([edit, asked], { days: 30, today: TODAY });
+    expect(withheld.sections.judgement_signals.unavailable.verification_coverage).toBe(
+      "needs_classifier_gate",
+    );
+    expect(conforms(withheld, schema)).toBe(true);
+
+    const oneWeek = buildLocalReport([edit, ran], { days: 30, today: TODAY });
+    expect(oneWeek.sections.judgement_signals.verification_coverage).toEqual({
+      value: 1,
+      unit: "share",
+    });
+    expect(conforms(oneWeek, schema)).toBe(true);
+  });
+
+  it("rejects a value that breaks a bound, an enum, a required key or a trend length", () => {
+    const golden = () => read("fixtures", "local-report-golden.json");
+    const mutations: ((g: ReturnType<typeof golden>) => void)[] = [
+      (g) => {
+        g.sections.judgement_signals.verification_coverage.value = 1.5;
+      },
+      (g) => {
+        g.sections.judgement_signals.verification_coverage.trend = [1];
+      },
+      (g) => {
+        g.sections.repertoire.competencies[0].state = "mastered";
+      },
+      (g) => {
+        delete g.days;
+      },
+      (g) => {
+        g.sections.judgement_signals.unavailable.model_fit = "later";
+      },
+    ];
+    for (const mutate of mutations) {
+      const g = golden();
+      mutate(g);
+      expect(conforms(g, schema)).toBe(false);
+    }
   });
 });

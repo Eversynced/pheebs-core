@@ -21,7 +21,7 @@ const row = (daysAgo: number, event: string, extra: Record<string, unknown> = {}
 });
 
 // The rows the golden file came from, as `pheebs insights --local --json` printed it with the
-// clock frozen at TODAY. The CLI's unparseable log line is left out: its disk reader drops it.
+// clock frozen at TODAY, minus the one unparseable line its log held, which is not an event.
 const rows = [
   row(40, "session_started"),
   row(14, "subagent_spawned"),
@@ -83,9 +83,14 @@ describe("the package boundary", () => {
     const sources = readdirSync(dir).filter((f) => f.endsWith(".ts"));
     expect(sources.length).toBeGreaterThan(0);
     for (const file of sources) {
-      for (const [, spec] of readFileSync(join(dir, file), "utf-8").matchAll(/from "([^"]+)"/g)) {
+      const text = readFileSync(join(dir, file), "utf-8");
+      for (const [, spec] of text.matchAll(/from "([^"]+)"/g)) {
         expect(spec.startsWith("./"), `${file} imports ${spec}`).toBe(true);
       }
+      // A bare or dynamic import has no `from`, and the clock and randomness need no import.
+      expect(text, file).not.toMatch(
+        /\bimport\s*["(]|\brequire\(|Date\.now|new Date\(\)|Math\.random/,
+      );
     }
   });
 });
