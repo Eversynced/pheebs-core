@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Local report",
+  "description": "What buildLocalReport returns: the report a backend's insights route would answer, built from events alone.",
+  "x-schema-version": "1",
+  "type": "object",
+  "required": ["local", "days", "sections"],
+  "additionalProperties": false,
+  "properties": {
+    "local": { "const": true },
+    "days": { "type": "integer", "minimum": 1 },
+    "sections": {
+      "type": "object",
+      "required": ["repertoire", "judgement_signals"],
+      "additionalProperties": false,
+      "properties": {
+        "repertoire": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["enabled", "reason"],
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "const": false },
+                "reason": { "const": "insufficient_data" }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "enabled",
+                "sessions",
+                "active_weeks",
+                "artifact_breadth",
+                "compaction",
+                "competencies"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "const": true },
+                "sessions": { "type": "integer", "minimum": 0 },
+                "active_weeks": { "type": "integer", "minimum": 0 },
+                "coverage_index": {
+                  "description": "Absent when nothing can be judged, never 0 of 0.",
+                  "type": "object",
+                  "required": ["recurring", "applicable"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "recurring": { "type": "integer", "minimum": 0 },
+                    "applicable": { "type": "integer", "minimum": 1 }
+                  }
+                },
+                "artifact_breadth": { "type": "integer", "minimum": 0 },
+                "compaction": {
+                  "type": "object",
+                  "required": ["auto", "manual"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "auto": { "type": "integer", "minimum": 0 },
+                    "manual": { "type": "integer", "minimum": 0 }
+                  }
+                },
+                "competencies": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["name", "state"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": { "type": "string" },
+                      "state": {
+                        "enum": ["unobserved", "adopted", "recurring", "insufficient_data"]
+                      },
+                      "recurring_share": { "type": "number", "minimum": 0, "maximum": 1 }
+                    }
+                  }
+                },
+                "unknown_model_sessions": {
+                  "description": "Local only: sessions whose split-phase delivery the log cannot decide.",
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          ]
+        },
+        "judgement_signals": {
+          "type": "object",
+          "required": ["enabled", "unavailable"],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "const": true },
+            "verification_coverage": {
+              "type": "object",
+              "required": ["value", "unit"],
+              "additionalProperties": false,
+              "properties": {
+                "value": { "type": "number", "minimum": 0, "maximum": 1 },
+                "unit": { "const": "share" },
+                "trend": {
+                  "description": "Present only with two or more weeks.",
+                  "type": "array",
+                  "minItems": 2,
+                  "items": { "type": "number", "minimum": 0, "maximum": 1 }
+                }
+              }
+            },
+            "unavailable": {
+              "type": "object",
+              "required": [
+                "pushback_rate",
+                "refinement_to_repair",
+                "wholesale_accept",
+                "model_fit"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "verification_coverage": { "enum": ["insufficient_data", "needs_classifier_gate"] },
+                "pushback_rate": { "const": "needs_backend" },
+                "refinement_to_repair": { "const": "needs_backend" },
+                "wholesale_accept": { "const": "needs_backend" },
+                "model_fit": { "const": "needs_backend" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+# @pheebs/core
+
+The report logic of [pheebs](https://github.com/Eversynced/pheebs), with no I/O: events in, report JSON out. The package reads no file, makes no request, reads no clock and no platform. The caller passes all of it in.
+
+Private for now (`"private": true`); it is not published to npm.
+
+## API
+
+```ts
+import { buildLocalReport, REPORT_SCHEMA_VERSION } from "@pheebs/core";
+
+const report = buildLocalReport(events, { days: 30, today: new Date(), windows: false });
+```
+
+| Export | What it is |
+| --- | --- |
+| `buildLocalReport(events, { days, today, windows? })` | The report for a list of events. `days` is the verification-coverage window. `today` is the end of every window. `windows` says the log came from Windows, where some detectors are unverified. |
+| `REPORT_SCHEMA_VERSION` | The version of the report's JSON shape, a string. |
+| `GATED_SHIP_SEQUENCE` | The regex a reader applies to a `command_sequence` to find a test-gated ship. |
+| Types | `LocalReport`, `RepertoireSection`, `JudgementSignals`, `ReportOptions`, `Competency`, and the state types. |
+
+`events` is untrusted input: a row of the wrong shape is skipped, never thrown on. The same events and options always give the same report, byte for byte. The input is not changed.
+
+## Privacy
+
+The report holds counts, shares and state names. It carries no path, prompt text, source or command string, and a test checks that fields of that kind on the input never reach the output.
+
+## Report schema
+
+[`schema/local-report.schema.json`](./schema/local-report.schema.json) describes the report (JSON Schema 2020-12). It is also exported as `@pheebs/core/schema/local-report.schema.json`.
+
+The version is `x-schema-version` in that file and `REPORT_SCHEMA_VERSION` in code. It is not a key of the report, so a report stays identical for the same events.
+
+**Bump rule.** Change the version, the constant and the schema together when a key is added, removed, or changes meaning, or when a value that was allowed stops being allowed. A key that appears only in a case it did not before counts as added. A change to a number's value under the same meaning is not a schema change. A test fails when the constant and the schema disagree, and when the golden report stops conforming.
+
+## Development
+
+```bash
+npm install
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+`tsconfig.json` lists no ambient types, so importing a Node module fails to compile. `test/fixtures/local-report-golden.json` is the output of `pheebs insights --local --json` for the rows in `test/report.test.ts` with the clock frozen; it changes only when a number is meant to change.
+
+## License
+
+Apache-2.0
