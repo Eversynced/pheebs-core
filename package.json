@@ -1,7 +1,6 @@
 {
   "name": "@pheebs/core",
   "version": "0.1.0",
-  "private": true,
   "description": "Pure report logic for pheebs: events in, report JSON out, no I/O.",
   "type": "module",
   "main": "./dist/index.js",
@@ -25,7 +24,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "prepack": "npm run build"
   },
   "engines": {
     "node": ">=20"
@@ -38,5 +38,22 @@
     "typescript": "^5.4.0",
     "vitest": "^4.1.9"
   },
-  "author": "Eversynced"
+  "author": "Eversynced",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Eversynced/pheebs-core.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Eversynced/pheebs-core/issues"
+  },
+  "homepage": "https://github.com/Eversynced/pheebs-core#readme",
+  "keywords": [
+    "pheebs",
+    "claude-code",
+    "telemetry",
+    "report"
+  ]
 }

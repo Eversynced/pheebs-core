@@ -2,7 +2,7 @@
 
 The report logic of [pheebs](https://github.com/Eversynced/pheebs), with no I/O: events in, report JSON out. The package reads no file, makes no request, reads no clock and no platform. The caller passes all of it in.
 
-Private (`"private": true`) and not published to npm.
+Published on npm as `@pheebs/core`. It has no runtime dependencies. [pheebs](https://github.com/Eversynced/pheebs) builds its local report with it. What the report leaves out, and why, is in pheebs's [`PRIVACY.md`](https://github.com/Eversynced/pheebs/blob/main/PRIVACY.md).
 
 ## API
 
@@ -32,6 +32,8 @@ The report holds counts, shares and state names. It carries no path, prompt text
 The version is `x-schema-version` in that file and `REPORT_SCHEMA_VERSION` in code. It is not a key of the report, so a report stays identical for the same events.
 
 **Bump rule.** Change the version, the constant and the schema together when a key is added, removed, or changes meaning, or when a value that was allowed stops being allowed. A key that appears only in a case it did not before counts as added. A change to a number's value under the same meaning is not a schema change. A test fails when the constant and the schema disagree, and when the golden report stops conforming.
+
+Commits follow [conventional commits](https://www.conventionalcommits.org/); releases and the changelog are generated from them by release-please.
 
 ## Development
 
