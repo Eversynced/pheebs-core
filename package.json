@@ -1,6 +1,6 @@
 {
   "name": "@eversynced/pheebs-core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Pure report logic for pheebs: events in, report JSON out, no I/O.",
   "type": "module",
   "main": "./dist/index.js",
