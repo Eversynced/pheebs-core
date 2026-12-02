@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`@pheebs/core` is the pure report logic of [pheebs](https://github.com/Eversynced/pheebs): events in, report JSON out. Read the pheebs [`AGENTS.md`](https://github.com/Eversynced/pheebs/blob/main/AGENTS.md) and [`CONTRIBUTING.md`](https://github.com/Eversynced/pheebs/blob/main/CONTRIBUTING.md) for the invariants and the comment rules; they apply here unchanged.
+`@eversynced/pheebs-core` is the pure report logic of [pheebs](https://github.com/Eversynced/pheebs): events in, report JSON out. Read the pheebs [`AGENTS.md`](https://github.com/Eversynced/pheebs/blob/main/AGENTS.md) and [`CONTRIBUTING.md`](https://github.com/Eversynced/pheebs/blob/main/CONTRIBUTING.md) for the invariants and the comment rules; they apply here unchanged.
 
 Rules specific to this package:
 

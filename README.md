@@ -1,13 +1,13 @@
-# @pheebs/core
+# @eversynced/pheebs-core
 
 The report logic of [pheebs](https://github.com/Eversynced/pheebs), with no I/O: events in, report JSON out. The package reads no file, makes no request, reads no clock and no platform. The caller passes all of it in.
 
-Published on npm as `@pheebs/core`. It has no runtime dependencies. [pheebs](https://github.com/Eversynced/pheebs) builds its local report with it. What the report leaves out, and why, is in pheebs's [`PRIVACY.md`](https://github.com/Eversynced/pheebs/blob/main/PRIVACY.md).
+Published on npm as `@eversynced/pheebs-core`. It has no runtime dependencies. [pheebs](https://github.com/Eversynced/pheebs) builds its local report with it. What the report leaves out, and why, is in pheebs's [`PRIVACY.md`](https://github.com/Eversynced/pheebs/blob/main/PRIVACY.md).
 
 ## API
 
 ```ts
-import { buildLocalReport, REPORT_SCHEMA_VERSION } from "@pheebs/core";
+import { buildLocalReport, REPORT_SCHEMA_VERSION } from "@eversynced/pheebs-core";
 
 const report = buildLocalReport(events, { days: 30, today: new Date(), windows: false });
 ```
@@ -27,7 +27,7 @@ The report holds counts, shares and state names. It carries no path, prompt text
 
 ## Report schema
 
-[`schema/local-report.schema.json`](./schema/local-report.schema.json) describes the report (JSON Schema 2020-12). It is also exported as `@pheebs/core/schema/local-report.schema.json`.
+[`schema/local-report.schema.json`](./schema/local-report.schema.json) describes the report (JSON Schema 2020-12). It is also exported as `@eversynced/pheebs-core/schema/local-report.schema.json`.
 
 The version is `x-schema-version` in that file and `REPORT_SCHEMA_VERSION` in code. It is not a key of the report, so a report stays identical for the same events.
 
