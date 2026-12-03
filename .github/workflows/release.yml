@@ -56,4 +56,4 @@ jobs:
         if: ${{ steps.release.outputs.release_created }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload ${{ steps.release.outputs.tag_name }} pheebs-core-${{ steps.release.outputs.version }}.tgz
+        run: gh release upload ${{ steps.release.outputs.tag_name }} eversynced-pheebs-core-${{ steps.release.outputs.version }}.tgz
