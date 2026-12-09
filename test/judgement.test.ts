@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import { labelSignals } from "../src/judgement.js";
+
+const TODAY = new Date("2026-10-19T12:00:00Z");
+const GATED = new Set(["cb-test"]);
+const options = { days: 30, today: TODAY, gatedClassifiers: GATED };
+
+type Fields = Record<string, unknown>;
+type Step = [string, Fields?];
+
+// One session in order, an hour apart, each step an event and its fields.
+function session(id: string, day: string, tool: string, ...steps: Step[]): Fields[] {
+  return steps.map(([event, fields], i) => ({
+    timestamp: `${day}T${String(8 + i).padStart(2, "0")}:00:00.000Z`,
+    event,
+    ai_tool: tool,
+    session_id: id,
+    ...fields,
+  }));
+}
+const cc = (id: string, ...steps: Step[]) => session(id, "2026-10-13", "claude_code", ...steps);
+
+const prompt = (intent: string): Step => [
+  "prompt_submitted",
+  { prompt_intent: intent, classifier_version: "cb-test" },
+];
+// An ungated version counts as no label.
+const unlabeled: Step = [
+  "prompt_submitted",
+  { prompt_intent: "task", classifier_version: "other" },
+];
+const edit: Step = ["tool_use_completed", { tool_intent: "edit", lines_changed: 5 }];
+const testPass: Step = ["tool_use_completed", { tool_intent: "test_run" }];
+
+describe("labelSignals", () => {
+  it("pushback_rate is the share of fully labeled sessions with a pushback", () => {
+    const rows = [
+      ...cc("a", prompt("task"), edit, prompt("pushback")),
+      ...cc("b", prompt("task"), edit, prompt("approval")),
+      // One prompt without a gated label might have been a pushback: the session is left out.
+      ...cc("c", prompt("task"), unlabeled),
+      ...cc("d", unlabeled),
+    ];
+    expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 0.5, unit: "share" });
+  });
+
+  it("refinement_to_repair counts direction and pushback after a passed check over repairs, and keeps a session's labeled prompts when another is unlabeled", () => {
+    const rows = [
+      // 1 refinement, 1 repair
+      ...cc("a", prompt("task"), edit, testPass, prompt("direction"), prompt("repair")),
+      // A pushback with no passed check before it is not a refinement.
+      ...cc("b", prompt("task"), edit, prompt("pushback")),
+      // 2 refinements, 1 repair
+      ...cc(
+        "c",
+        prompt("task"),
+        edit,
+        testPass,
+        prompt("pushback"),
+        prompt("direction"),
+        prompt("repair"),
+      ),
+      // Not fully labeled, but its labeled direction still counts: 1 refinement.
+      ...cc("d", prompt("task"), edit, testPass, prompt("direction"), unlabeled),
+    ];
+    expect(labelSignals(rows, options).refinement_to_repair).toEqual({ value: 2, unit: "ratio" });
+  });
+
+  it("refinement_to_repair is insufficient_data with no repair, never infinite", () => {
+    const rows = cc("a", prompt("task"), edit, testPass, prompt("direction"));
+    expect(labelSignals(rows, options).refinement_to_repair).toEqual({
+      reason: "insufficient_data",
+    });
+  });
+
+  it("pushback_rate is insufficient_data when labels exist but no session is fully labeled", () => {
+    const rows = cc("a", prompt("task"), unlabeled);
+    expect(labelSignals(rows, options).pushback_rate).toEqual({ reason: "insufficient_data" });
+  });
+
+  it("reads a session on the day it ended, whole, and leaves out one that ended before the window", () => {
+    const rows = [
+      // Began before the window, ended inside it: counted, with its early pushback.
+      ...session("a", "2026-09-18", "claude_code", prompt("task"), edit),
+      ...session("a", "2026-10-15", "claude_code", prompt("pushback")),
+      // Ended 31 days back: out.
+      ...session("b", "2026-09-18", "claude_code", prompt("task"), edit, prompt("approval")),
+    ];
+    expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 1, unit: "share" });
+  });
+
+  it("draws a weekly trend from two weeks with a value, oldest first", () => {
+    const rows = [
+      ...session("a", "2026-10-06", "claude_code", prompt("task"), prompt("pushback")),
+      ...session("b", "2026-10-13", "claude_code", prompt("task"), prompt("approval")),
+      ...session("c", "2026-10-13", "claude_code", prompt("task"), prompt("approval")),
+    ];
+    expect(labelSignals(rows, options).pushback_rate).toEqual({
+      value: 1 / 3,
+      unit: "share",
+      trend: [1, 0],
+    });
+  });
+
+  it("names needs_classifier_gate for both when no prompt carries a gated label, and counts a label once its version is gated", () => {
+    const rows = cc("a", unlabeled, edit, unlabeled);
+    expect(labelSignals(rows, options)).toEqual({
+      pushback_rate: { reason: "needs_classifier_gate" },
+      refinement_to_repair: { reason: "needs_classifier_gate" },
+    });
+    expect(
+      labelSignals(rows, { ...options, gatedClassifiers: new Set(["other"]) }).pushback_rate,
+    ).toEqual({ value: 0, unit: "share" });
+  });
+
+  it("counts a prompt with a gated version but no prompt_intent as unlabeled", () => {
+    const noIntent: Step = ["prompt_submitted", { classifier_version: "cb-test" }];
+    expect(labelSignals(cc("a", noIntent), options)).toEqual({
+      pushback_rate: { reason: "needs_classifier_gate" },
+      refinement_to_repair: { reason: "needs_classifier_gate" },
+    });
+    // Beside a labeled prompt it keeps the session from being fully labeled.
+    const rows = [...cc("a", prompt("task"), noIntent), ...cc("b", prompt("pushback"))];
+    expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 1, unit: "share" });
+  });
+
+  it("keeps an unclassified prompt as a label, so its session stays in the denominator", () => {
+    const rows = cc("a", prompt("unclassified"));
+    expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 0, unit: "share" });
+  });
+});
