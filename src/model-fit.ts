@@ -1,0 +1,167 @@
+import {
+  type LabelSignalOptions,
+  type Signal,
+  signal,
+  timedRows,
+  type Unavailable,
+} from "./judgement.js";
+import { bySession, canonicalModel, field, isoDay, type Row, type Timed } from "./repertoire.js";
+
+/** How much model a piece of work is worth, smallest first. */
+export type ModelClass = "small" | "medium" | "large" | "frontier";
+
+/** The size of the work a prompt asks for, as the classifier's codebook names it. */
+export type TaskScope = "mechanical" | "bounded" | "cross_cutting" | "open_ended";
+
+// Same length and order: the class a piece of work is worth sits at its scope's rank, so a scope's
+// index is also the rank of the class it recommends.
+const CLASSES: readonly ModelClass[] = ["small", "medium", "large", "frontier"];
+const SCOPES: readonly TaskScope[] = ["mechanical", "bounded", "cross_cutting", "open_ended"];
+
+// A release is added as its own row beside the one it replaces, so it inherits that class.
+const MODEL_CLASSES: ReadonlyMap<string, ModelClass> = new Map([
+  ["claude-fable-5-1", "frontier"],
+  ["claude-fable-5-2", "frontier"],
+  ["claude-opus-5", "large"],
+  ["claude-opus-5-5", "large"],
+  ["claude-sonnet-5", "medium"],
+  ["claude-sonnet-5-5", "medium"],
+  ["claude-haiku-4-5", "small"],
+  ["claude-haiku-5-5", "small"],
+]);
+
+/**
+ * The class of a model id, or undefined for one the table does not list. The id is read the way the
+ * repertoire reads it, so one model's spellings are one model.
+ */
+export function modelClass(model: string): ModelClass | undefined {
+  const id = canonicalModel(model);
+  return id === undefined ? undefined : MODEL_CLASSES.get(id);
+}
+
+/**
+ * Whether the models a session ran on matched the size of its work. `sessions` is the denominator:
+ * the sessions that could be judged, not every sized one. `undecided` counts sized sessions that
+ * could not be judged (no usage rows, no task or repair prompt, or a model off the table), which
+ * are never read as a miss.
+ */
+export interface ModelFit extends Signal {
+  unit: "share";
+  sessions: number;
+  split: { fit: number; over_provisioned: number; under_powered: number };
+  undecided: number;
+}
+
+type Verdict = keyof ModelFit["split"];
+
+interface SessionFit {
+  day: string;
+  labeled: number;
+  /** False once any prompt is unlabeled or lacks the scope its intent needs. */
+  sized: boolean;
+  widest: number | undefined;
+  ranks: number[];
+  offTable: boolean;
+}
+
+// A label with these intents is a claim about the work, so it needs a scope; the others (an
+// approval, a direction) are not about its size.
+const SCOPED_INTENTS = new Set(["task", "repair", "unclassified"]);
+const SIZING_INTENTS = new Set(["task", "repair"]);
+
+function countPrompt(fold: SessionFit, row: Row, gated: ReadonlySet<string>): void {
+  const version = field(row, "classifier_version");
+  const intent = field(row, "prompt_intent");
+  // A scope under a version the caller did not gate, or with no intent, is no label at all.
+  if (!version || !gated.has(version) || !intent) {
+    fold.sized = false;
+    return;
+  }
+  fold.labeled++;
+  if (!SCOPED_INTENTS.has(intent)) return;
+  const scope = SCOPES.indexOf(field(row, "task_scope") as TaskScope);
+  if (scope < 0) fold.sized = false;
+  else if (SIZING_INTENTS.has(intent)) fold.widest = Math.max(fold.widest ?? scope, scope);
+}
+
+function countUsage(fold: SessionFit, row: Row): void {
+  const model = field(row, "model");
+  if (!model?.trim()) return;
+  const cls = modelClass(model);
+  if (cls === undefined) fold.offTable = true;
+  else fold.ranks.push(CLASSES.indexOf(cls));
+}
+
+// Dated by its first event of any kind, so usage the flusher writes after the session ended does
+// not move it into a later window.
+function foldSession(events: Timed[], gated: ReadonlySet<string>): SessionFit {
+  const fold: SessionFit = {
+    day: events[0].day,
+    labeled: 0,
+    sized: true,
+    widest: undefined,
+    ranks: [],
+    offTable: false,
+  };
+  for (const { row } of events) {
+    const event = field(row, "event");
+    if (event === "prompt_submitted") countPrompt(fold, row, gated);
+    else if (event === "session_token_usage") countUsage(fold, row);
+  }
+  return fold;
+}
+
+// Over when any model ran above the work, since one of them was more than it needed; under only
+// when every model ran below it.
+function verdictOf(s: SessionFit): Verdict | undefined {
+  const { widest } = s;
+  if (widest === undefined || s.offTable || s.ranks.length === 0) return undefined;
+  if (s.ranks.some((r) => r > widest)) return "over_provisioned";
+  return s.ranks.some((r) => r >= widest) ? "fit" : "under_powered";
+}
+
+interface Judged {
+  day: string;
+  verdict: Verdict;
+}
+
+const fitShare = (of: Judged[]): number | undefined =>
+  of.length ? of.filter((s) => s.verdict === "fit").length / of.length : undefined;
+
+/**
+ * The share of judged sessions whose models were no bigger than the work needed and at least as
+ * big. A session counts only when every one of its prompts is sized under a gated classifier
+ * version, because a prompt nobody sized could have been the largest. An empty denominator is a
+ * reason, never a zero.
+ */
+export function modelFit(
+  rows: readonly unknown[],
+  options: LabelSignalOptions,
+): ModelFit | Unavailable {
+  const since = isoDay(new Date(options.today.getTime() - options.days * 86_400_000));
+  const sessions = bySession(timedRows(rows))
+    .map((events) => foldSession(events, options.gatedClassifiers))
+    .filter((s) => s.day >= since);
+  if (!sessions.some((s) => s.labeled > 0)) return { reason: "needs_classifier_gate" };
+
+  const sized = sessions.filter((s) => s.sized && s.labeled > 0);
+  const judged: Judged[] = [];
+  for (const s of sized) {
+    const verdict = verdictOf(s);
+    if (verdict) judged.push({ day: s.day, verdict });
+  }
+  const share = signal(judged, "share", fitShare);
+  if (!("value" in share)) return share;
+  const count = (v: Verdict) => judged.filter((s) => s.verdict === v).length;
+  return {
+    ...share,
+    unit: "share",
+    sessions: judged.length,
+    split: {
+      fit: count("fit"),
+      over_provisioned: count("over_provisioned"),
+      under_powered: count("under_powered"),
+    },
+    undecided: sized.length - judged.length,
+  };
+}

@@ -191,23 +191,35 @@ const wholesaleShare = (of: Fold[]): number | undefined => {
   return of.filter(unchallenged).reduce((n, s) => n + s.lines, 0) / all;
 };
 
-function signal(
-  of: Fold[],
+/** A value over `of` and its weekly trend; the weeks come from each item's `day`. */
+export function signal<T extends { day: string }>(
+  of: T[],
   unit: Signal["unit"],
-  measure: (of: Fold[]) => number | undefined,
+  measure: (of: T[]) => number | undefined,
 ): Signal | Unavailable {
   const value = measure(of);
   if (value === undefined) return { reason: "insufficient_data" };
-  const weeks = new Map<string, Fold[]>();
+  const weeks = new Map<string, T[]>();
   for (const s of of) {
     const week = weekOf(s.day);
     weeks.set(week, [...(weeks.get(week) ?? []), s]);
   }
   const trend = [...weeks.keys()]
     .sort()
-    .map((w) => measure(weeks.get(w) as Fold[]))
+    .map((w) => measure(weeks.get(w) as T[]))
     .filter((v): v is number => v !== undefined);
   return { value, unit, ...(trend.length >= 2 && { trend }) };
+}
+
+export function timedRows(rows: readonly unknown[]): Timed[] {
+  const timed: Timed[] = [];
+  for (const value of rows) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
+    const row = value as Row;
+    const at = Date.parse(field(row, "timestamp") ?? "");
+    if (Number.isFinite(at) && inSession(row)) timed.push({ row, at, day: isoDay(new Date(at)) });
+  }
+  return timed;
 }
 
 /**
@@ -222,13 +234,7 @@ function signal(
 export function labelSignals(rows: readonly unknown[], options: LabelSignalOptions): LabelSignals {
   const since = isoDay(new Date(options.today.getTime() - options.days * 86_400_000));
 
-  const timed: Timed[] = [];
-  for (const value of rows) {
-    if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
-    const row = value as Row;
-    const at = Date.parse(field(row, "timestamp") ?? "");
-    if (Number.isFinite(at) && inSession(row)) timed.push({ row, at, day: isoDay(new Date(at)) });
-  }
+  const timed = timedRows(rows);
 
   // A session belongs to the day it ended on, and it is read whole, even where it began earlier.
   const sessions = bySession(timed)
