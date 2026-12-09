@@ -102,11 +102,12 @@ describe("labelSignals", () => {
     });
   });
 
-  it("names needs_classifier_gate for both when no prompt carries a gated label, and counts a label once its version is gated", () => {
+  it("names needs_classifier_gate for every signal when no prompt carries a gated label, and counts a label once its version is gated", () => {
     const rows = cc("a", unlabeled, edit, unlabeled);
     expect(labelSignals(rows, options)).toEqual({
       pushback_rate: { reason: "needs_classifier_gate" },
       refinement_to_repair: { reason: "needs_classifier_gate" },
+      wholesale_accept: { reason: "needs_classifier_gate" },
     });
     expect(
       labelSignals(rows, { ...options, gatedClassifiers: new Set(["other"]) }).pushback_rate,
@@ -118,6 +119,7 @@ describe("labelSignals", () => {
     expect(labelSignals(cc("a", noIntent), options)).toEqual({
       pushback_rate: { reason: "needs_classifier_gate" },
       refinement_to_repair: { reason: "needs_classifier_gate" },
+      wholesale_accept: { reason: "needs_classifier_gate" },
     });
     // Beside a labeled prompt it keeps the session from being fully labeled.
     const rows = [...cc("a", prompt("task"), noIntent), ...cc("b", prompt("pushback"))];

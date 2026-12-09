@@ -4,6 +4,7 @@ export type {
   LabelSignals,
   Signal,
   Unavailable,
+  WholesaleAccept,
 } from "./judgement.js";
 export { labelSignals } from "./judgement.js";
 export { buildLocalReport, REPORT_SCHEMA_VERSION } from "./report.js";
