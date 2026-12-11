@@ -84,8 +84,7 @@ interface Fold {
   tool: string | undefined;
   edits: number;
   lines: number;
-  /** An edit carried a line count: without one, the session has no weight to put in a share. */
-  measured: boolean;
+  hasCountedLine: boolean;
   /** A check, passed or failed, after an edit; or a labeled prompt asking for one after an edit. */
   verifiedByTool: boolean;
   verifiedByRequest: boolean;
@@ -141,7 +140,7 @@ const emptyFold = (): Fold => ({
   tool: undefined,
   edits: 0,
   lines: 0,
-  measured: false,
+  hasCountedLine: false,
   verifiedByTool: false,
   verifiedByRequest: false,
   lastEditAt: Number.NEGATIVE_INFINITY,
@@ -149,13 +148,13 @@ const emptyFold = (): Fold => ({
   lastPromptIntent: undefined,
 });
 
-// The clearest pushback there is, and one that no prompt label carries.
 const isInterrupt = (row: Row): boolean =>
   field(row, "event") === "tool_use_failed" && field(row, "is_interrupt") === "true";
 
-function countTool(fold: Fold, row: Row): void {
+function countAny(fold: Fold, row: Row): void {
   const tool = field(row, "ai_tool");
   if (tool !== undefined && (fold.tool === undefined || tool < fold.tool)) fold.tool = tool;
+  if (isInterrupt(row)) fold.pushbacks++;
 }
 
 function countEdit(fold: Fold, ev: Timed): void {
@@ -163,7 +162,7 @@ function countEdit(fold: Fold, ev: Timed): void {
   const lines = linesOf(ev.row);
   if (lines !== undefined) {
     fold.lines += lines;
-    fold.measured = true;
+    fold.hasCountedLine = true;
   }
   fold.lastEditAt = ev.at;
 }
@@ -176,8 +175,7 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
   let passed = false;
   for (const ev of events) {
     if (ev.day > fold.day) fold.day = ev.day;
-    countTool(fold, ev.row);
-    if (isInterrupt(ev.row)) fold.pushbacks++;
+    countAny(fold, ev.row);
     if (isEdit(ev.row)) {
       countEdit(fold, ev);
       passed = false;
@@ -194,7 +192,6 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
 const endsQuietly = (s: Fold): boolean =>
   s.lastPromptIntent === "approval" || s.lastPromptAt <= s.lastEditAt;
 
-// Only a session whose every prompt is labeled can say nothing was pushed back or repaired.
 const unchallenged = (s: Fold): boolean =>
   s.labeled > 0 &&
   s.unlabeled === 0 &&
@@ -307,10 +304,8 @@ export function labelSignals(rows: readonly unknown[], options: LabelSignalOptio
   return countedSignals(sessions, labeled);
 }
 
-// Only Claude Code reports the lines that weigh a session, and a session that reported none is
-// left out of the counts too, so they describe the same sessions as the value.
 function wholesaleAccept(sessions: Fold[]): WholesaleAccept | Unavailable {
-  const accepted = sessions.filter((s) => s.measured && s.tool === "claude_code");
+  const accepted = sessions.filter((s) => s.hasCountedLine && s.tool === "claude_code");
   const share = signal(accepted, "share", wholesaleShare);
   if (!("value" in share)) return share;
   return {

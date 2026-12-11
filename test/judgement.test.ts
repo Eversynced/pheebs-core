@@ -251,7 +251,6 @@ describe("labelSignals", () => {
     const rows = [
       ...cc("a", prompt("task"), edit, interrupt, prompt("approval")),
       ...cc("b", prompt("task"), edit, failure, prompt("approval")),
-      // Decided by the interrupt alone, despite a prompt no gated classifier labeled.
       ...cc("c", prompt("task"), edit, interrupt, unlabeled),
     ];
     expect(labelSignals(rows, options).pushback_rate).toMatchObject({

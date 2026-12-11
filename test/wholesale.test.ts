@@ -96,12 +96,9 @@ describe("wholesale_accept", () => {
   it("keeps an edited session with an unlabeled prompt in the population, challenged unless unchecked", () => {
     const rows = [
       ...cc("a", prompt("task"), edit(10), prompt("approval")),
-      // A check after the edit challenges it whatever the unlabeled prompt says.
       ...cc("checked", prompt("task"), edit(10), testPass, unlabeled),
       ...cc("pushed", prompt("pushback"), edit(30), unlabeled),
-      // Nothing shows it was checked, but one prompt is unlabeled, so it is not called unchallenged.
       ...cc("unknown", prompt("task"), unlabeled, edit(10)),
-      // No prompt at all: nothing shows it was reviewed or not, so it is not called unchallenged.
       ...cc("silent", edit(10)),
     ];
     expect(wholesale(rows)).toEqual({ value: 1 / 7, unit: "share", sessions: 5, unchallenged: 1 });
@@ -120,7 +117,6 @@ describe("wholesale_accept", () => {
         ["tool_use_completed", { tool_intent: "edit" }],
         prompt("pushback"),
       ),
-      // One edit with a count is enough to weigh the session.
       ...cc("f", prompt("task"), edit("n/a"), edit(10), edit(10), prompt("pushback")),
       // A real zero is a count: the session stays in, weighing nothing.
       ...cc("g", prompt("task"), edit(0), prompt("approval")),
@@ -171,7 +167,6 @@ describe("wholesale_accept", () => {
 
   it("treats an interrupted session as challenged", () => {
     const interrupt: Step = ["tool_use_failed", { tool_intent: "shell", is_interrupt: true }];
-    // A flag on an event that did not fail says nothing about an interrupt.
     const odd: Step = ["tool_use_completed", { tool_intent: "shell", is_interrupt: true }];
     const rows = [
       ...cc("a", prompt("task"), edit(10), odd, prompt("approval")),
