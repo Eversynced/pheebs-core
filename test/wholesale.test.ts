@@ -84,25 +84,44 @@ describe("wholesale_accept", () => {
     expect(wholesale(rows)).toMatchObject({ sessions: 3, unchallenged: 2, value: 2 / 3 });
   });
 
-  it("leaves out sessions with no edit, from another tool, or not fully labeled", () => {
+  it("leaves out sessions with no edit or from another tool", () => {
     const rows = [
       ...cc("a", prompt("task"), edit(10), prompt("approval")),
       ...cc("no-edit", prompt("task"), prompt("approval")),
       ...session("cursor", "2026-10-13", "cursor", prompt("task"), edit(50), prompt("approval")),
-      ...cc("partly", prompt("task"), edit(50), unlabeled),
     ];
     expect(wholesale(rows)).toEqual({ value: 1, unit: "share", sessions: 1, unchallenged: 1 });
   });
 
-  it("weighs a session whose lines are not a count at nothing, and keeps it in the population", () => {
+  it("keeps an edited session with an unlabeled prompt in the population, challenged unless unchecked", () => {
+    const rows = [
+      ...cc("a", prompt("task"), edit(10), prompt("approval")),
+      ...cc("checked", prompt("task"), edit(10), testPass, unlabeled),
+      ...cc("pushed", prompt("pushback"), edit(30), unlabeled),
+      ...cc("unknown", prompt("task"), unlabeled, edit(10)),
+      ...cc("silent", edit(10)),
+    ];
+    expect(wholesale(rows)).toEqual({ value: 1 / 7, unit: "share", sessions: 5, unchallenged: 1 });
+  });
+
+  it("leaves a session with no counted line out of the value and the counts alike", () => {
     const rows = [
       ...cc("a", prompt("task"), edit(10), prompt("approval")),
       ...cc("b", prompt("task"), edit("n/a"), prompt("pushback")),
       ...cc("c", prompt("task"), edit(-3), prompt("pushback")),
       // Past what a number holds, so it would turn the share into NaN.
       ...cc("d", prompt("task"), edit(`1${"0".repeat(400)}`), prompt("pushback")),
+      ...cc(
+        "e",
+        prompt("task"),
+        ["tool_use_completed", { tool_intent: "edit" }],
+        prompt("pushback"),
+      ),
+      ...cc("f", prompt("task"), edit("n/a"), edit(10), edit(10), prompt("pushback")),
+      // A real zero is a count: the session stays in, weighing nothing.
+      ...cc("g", prompt("task"), edit(0), prompt("approval")),
     ];
-    expect(wholesale(rows)).toEqual({ value: 1, unit: "share", sessions: 4, unchallenged: 1 });
+    expect(wholesale(rows)).toEqual({ value: 1 / 3, unit: "share", sessions: 3, unchallenged: 2 });
   });
 
   it("is insufficient_data with labels but no qualifying session, or no counted line, never zero", () => {
@@ -144,5 +163,15 @@ describe("wholesale_accept", () => {
       unchallenged: 1,
       trend: [1, 0],
     });
+  });
+
+  it("treats an interrupted session as challenged", () => {
+    const interrupt: Step = ["tool_use_failed", { tool_intent: "shell", is_interrupt: true }];
+    const odd: Step = ["tool_use_completed", { tool_intent: "shell", is_interrupt: true }];
+    const rows = [
+      ...cc("a", prompt("task"), edit(10), odd, prompt("approval")),
+      ...cc("b", prompt("task"), edit(10), interrupt, prompt("approval")),
+    ];
+    expect(wholesale(rows)).toMatchObject({ sessions: 2, unchallenged: 1, value: 0.5 });
   });
 });
