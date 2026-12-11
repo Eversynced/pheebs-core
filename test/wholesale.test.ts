@@ -100,9 +100,11 @@ describe("wholesale_accept", () => {
       ...cc("checked", prompt("task"), edit(10), testPass, unlabeled),
       ...cc("pushed", prompt("pushback"), edit(30), unlabeled),
       // Nothing shows it was checked, but one prompt is unlabeled, so it is not called unchallenged.
-      ...cc("unknown", prompt("task"), edit(10), unlabeled),
+      ...cc("unknown", prompt("task"), unlabeled, edit(10)),
+      // No prompt at all: nothing shows it was reviewed or not, so it is not called unchallenged.
+      ...cc("silent", edit(10)),
     ];
-    expect(wholesale(rows)).toEqual({ value: 1 / 6, unit: "share", sessions: 4, unchallenged: 1 });
+    expect(wholesale(rows)).toEqual({ value: 1 / 7, unit: "share", sessions: 5, unchallenged: 1 });
   });
 
   it("leaves a session with no counted line out of the value and the counts alike", () => {
@@ -119,9 +121,9 @@ describe("wholesale_accept", () => {
         prompt("pushback"),
       ),
       // One edit with a count is enough to weigh the session.
-      ...cc("f", prompt("task"), edit("n/a"), edit(10), prompt("pushback")),
+      ...cc("f", prompt("task"), edit("n/a"), edit(10), edit(10), prompt("pushback")),
     ];
-    expect(wholesale(rows)).toEqual({ value: 0.5, unit: "share", sessions: 2, unchallenged: 1 });
+    expect(wholesale(rows)).toEqual({ value: 1 / 3, unit: "share", sessions: 2, unchallenged: 1 });
   });
 
   it("is insufficient_data with labels but no qualifying session, or no counted line, never zero", () => {
@@ -163,5 +165,16 @@ describe("wholesale_accept", () => {
       unchallenged: 1,
       trend: [1, 0],
     });
+  });
+
+  it("treats an interrupted session as challenged", () => {
+    const interrupt: Step = ["tool_use_failed", { tool_intent: "shell", is_interrupt: true }];
+    // A flag on an event that did not fail says nothing about an interrupt.
+    const odd: Step = ["tool_use_completed", { tool_intent: "shell", is_interrupt: true }];
+    const rows = [
+      ...cc("a", prompt("task"), edit(10), odd, prompt("approval")),
+      ...cc("b", prompt("task"), edit(10), interrupt, prompt("approval")),
+    ];
+    expect(wholesale(rows)).toMatchObject({ sessions: 2, unchallenged: 1, value: 0.5 });
   });
 });
