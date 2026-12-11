@@ -166,4 +166,14 @@ describe("labelSignals", () => {
     );
     expect(labelSignals(again, options).refinement_to_repair).toEqual({ value: 1, unit: "ratio" });
   });
+
+  it("counts a session with a gated pushback as decided even when another prompt is unlabeled", () => {
+    const rows = [
+      ...cc("a", prompt("task"), edit, prompt("pushback"), unlabeled),
+      ...cc("b", prompt("task"), edit, prompt("approval")),
+      // Nothing labeled says pushback and one prompt is unlabeled: undecided, so left out.
+      ...cc("c", prompt("task"), edit, unlabeled),
+    ];
+    expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 0.5, unit: "share" });
+  });
 });

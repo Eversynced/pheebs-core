@@ -104,8 +104,10 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
 }
 
 const pushbackShare = (of: Fold[]): number | undefined => {
-  const full = of.filter((s) => s.labeled > 0 && s.unlabeled === 0);
-  return full.length ? full.filter((s) => s.pushbacks > 0).length / full.length : undefined;
+  const decided = of.filter((s) => s.pushbacks > 0 || (s.labeled > 0 && s.unlabeled === 0));
+  return decided.length
+    ? decided.filter((s) => s.pushbacks > 0).length / decided.length
+    : undefined;
 };
 
 const refinementRatio = (of: Fold[]): number | undefined => {
@@ -133,11 +135,11 @@ function signal(
 }
 
 /**
- * The share of fully labeled sessions with a pushback, and refinements per repair, both from
+ * The share of decided sessions with a pushback, and refinements per repair, both from
  * prompt labels under the caller's gated classifier versions.
  *
- * A prompt with no gated label might have been a pushback, so a session holding one is left out
- * of the share rather than counted as clean. The ratio sums over every session with a label, since
+ * A prompt with no gated label might have been a pushback, so a session holding one is decided only
+ * by a gated pushback, and is otherwise left out of the share rather than counted as clean. The ratio sums over every session with a label, since
  * a refinement or repair that was labeled is a fact whatever the session's other prompts were.
  * An empty denominator is a reason, never a zero.
  */
