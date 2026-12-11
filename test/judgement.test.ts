@@ -212,4 +212,20 @@ describe("labelSignals", () => {
       refinements: 3,
     });
   });
+
+  it("keeps a passed check through a read or a failed tool that is not a check", () => {
+    const read: Step = ["tool_use_completed", { tool_intent: "read" }];
+    const failedRead: Step = ["tool_use_failed", { tool_intent: "read" }];
+    const rows = cc(
+      "a",
+      prompt("task"),
+      edit,
+      testPass,
+      read,
+      failedRead,
+      prompt("direction"),
+      prompt("repair"),
+    );
+    expect(labelSignals(rows, options).refinement_to_repair).toMatchObject({ value: 1 });
+  });
 });
