@@ -183,7 +183,6 @@ describe("labelSignals", () => {
     const rows = [
       ...cc("a", prompt("task"), edit, prompt("pushback"), unlabeled),
       ...cc("b", prompt("task"), edit, prompt("approval")),
-      // Nothing labeled says pushback and one prompt is unlabeled: undecided, so left out.
       ...cc("c", prompt("task"), edit, unlabeled),
     ];
     expect(labelSignals(rows, options).pushback_rate).toMatchObject({ value: 0.5, unit: "share" });

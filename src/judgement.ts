@@ -73,7 +73,6 @@ const isCheck = (row: Row): boolean =>
   field(row, "event") === "tool_use_completed" &&
   VERIFY_INTENTS.has(field(row, "tool_intent") ?? "");
 
-// What a pass stops vouching for: a check that failed since, or an edit it never saw.
 const breaksPass = (row: Row): boolean => {
   const intent = field(row, "tool_intent") ?? "";
   if (field(row, "event") === "tool_use_failed") return VERIFY_INTENTS.has(intent);
@@ -106,7 +105,6 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
     repairs: 0,
     refinements: 0,
   };
-  // The state is "working": a check passed and nothing has failed or changed since.
   let passed = false;
   for (const { row, day } of events) {
     if (day > fold.day) fold.day = day;
@@ -152,37 +150,7 @@ function signal(
   return { value, unit, ...(trend.length >= 2 && { trend }) };
 }
 
-/**
- * The share of decided sessions with a pushback, and refinements per repair, both from
- * prompt labels under the caller's gated classifier versions.
- *
- * A prompt with no gated label might have been a pushback, so a session holding one is decided only
- * by a gated pushback, and is otherwise left out of the share rather than counted as clean. The ratio sums over every session with a label, since
- * a refinement or repair that was labeled is a fact whatever the session's other prompts were.
- * An empty denominator is a reason, never a zero.
- */
-export function labelSignals(rows: readonly unknown[], options: LabelSignalOptions): LabelSignals {
-  const since = isoDay(new Date(options.today.getTime() - options.days * 86_400_000));
-
-  const timed: Timed[] = [];
-  for (const value of rows) {
-    if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
-    const row = value as Row;
-    const at = Date.parse(field(row, "timestamp") ?? "");
-    if (Number.isFinite(at) && inSession(row)) timed.push({ row, at, day: isoDay(new Date(at)) });
-  }
-
-  // A session belongs to the day it ended on, and it is read whole, even where it began earlier.
-  const sessions = bySession(timed)
-    .map((events) => foldSession(events, options.gatedClassifiers))
-    .filter((s) => s.day >= since);
-  const labeled = sessions.filter((s) => s.labeled > 0);
-  if (labeled.length === 0) {
-    return {
-      pushback_rate: { reason: "needs_classifier_gate" },
-      refinement_to_repair: { reason: "needs_classifier_gate" },
-    };
-  }
+function countedSignals(sessions: Fold[], labeled: Fold[]): LabelSignals {
   const pushback = signal(sessions, "share", pushbackShare);
   const refinement = signal(labeled, "ratio", refinementRatio);
   const population = decided(sessions);
@@ -206,4 +174,38 @@ export function labelSignals(rows: readonly unknown[], options: LabelSignalOptio
           }
         : refinement,
   };
+}
+
+/**
+ * The share of decided sessions with a pushback, and refinements per repair, both from
+ * prompt labels under the caller's gated classifier versions.
+ *
+ * A prompt with no gated label might have been a pushback, so a session holding one is decided only
+ * by a gated pushback, and is otherwise left out of the share rather than counted as clean. The
+ * ratio sums over every session with a label, since a refinement or repair that was labeled is a
+ * fact whatever the session's other prompts were. An empty denominator is a reason, never a zero.
+ */
+export function labelSignals(rows: readonly unknown[], options: LabelSignalOptions): LabelSignals {
+  const since = isoDay(new Date(options.today.getTime() - options.days * 86_400_000));
+
+  const timed: Timed[] = [];
+  for (const value of rows) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
+    const row = value as Row;
+    const at = Date.parse(field(row, "timestamp") ?? "");
+    if (Number.isFinite(at) && inSession(row)) timed.push({ row, at, day: isoDay(new Date(at)) });
+  }
+
+  // A session belongs to the day it ended on, and it is read whole, even where it began earlier.
+  const sessions = bySession(timed)
+    .map((events) => foldSession(events, options.gatedClassifiers))
+    .filter((s) => s.day >= since);
+  const labeled = sessions.filter((s) => s.labeled > 0);
+  if (labeled.length === 0) {
+    return {
+      pushback_rate: { reason: "needs_classifier_gate" },
+      refinement_to_repair: { reason: "needs_classifier_gate" },
+    };
+  }
+  return countedSignals(sessions, labeled);
 }
