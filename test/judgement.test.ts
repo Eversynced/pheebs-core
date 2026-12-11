@@ -244,4 +244,19 @@ describe("labelSignals", () => {
     );
     expect(labelSignals(rows, options).refinement_to_repair).toMatchObject({ value: 1 });
   });
+
+  it("counts an interrupt as a pushback, even when no prompt says so", () => {
+    const interrupt: Step = ["tool_use_failed", { tool_intent: "shell", is_interrupt: true }];
+    const failure: Step = ["tool_use_failed", { tool_intent: "shell", is_interrupt: false }];
+    const rows = [
+      ...cc("a", prompt("task"), edit, interrupt, prompt("approval")),
+      ...cc("b", prompt("task"), edit, failure, prompt("approval")),
+      // Decided by the interrupt alone, despite a prompt no gated classifier labeled.
+      ...cc("c", prompt("task"), edit, interrupt, unlabeled),
+    ];
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({
+      sessions: 3,
+      with_pushback: 2,
+    });
+  });
 });

@@ -149,6 +149,10 @@ const emptyFold = (): Fold => ({
   lastPromptIntent: undefined,
 });
 
+// The clearest pushback there is, and one that no prompt label carries.
+const isInterrupt = (row: Row): boolean =>
+  field(row, "event") === "tool_use_failed" && field(row, "is_interrupt") === "true";
+
 function countTool(fold: Fold, row: Row): void {
   const tool = field(row, "ai_tool");
   if (tool !== undefined && (fold.tool === undefined || tool < fold.tool)) fold.tool = tool;
@@ -173,6 +177,7 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
   for (const ev of events) {
     if (ev.day > fold.day) fold.day = ev.day;
     countTool(fold, ev.row);
+    if (isInterrupt(ev.row)) fold.pushbacks++;
     if (isEdit(ev.row)) {
       countEdit(fold, ev);
       passed = false;
