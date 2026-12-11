@@ -194,12 +194,13 @@ describe("labelSignals", () => {
       ...cc("a", prompt("task"), edit, prompt("pushback")),
       ...cc("b", prompt("task"), edit, prompt("approval")),
       ...cc("c", prompt("task"), unlabeled),
+      ...cc("d", prompt("pushback"), unlabeled),
     ];
     expect(labelSignals(pushbacks, options).pushback_rate).toEqual({
-      value: 0.5,
+      value: 2 / 3,
       unit: "share",
-      sessions: 2,
-      with_pushback: 1,
+      sessions: 3,
+      with_pushback: 2,
     });
     const refinements = [
       ...cc("a", prompt("task"), edit, testPass, prompt("direction"), prompt("repair")),
@@ -223,6 +224,20 @@ describe("labelSignals", () => {
       testPass,
       read,
       failedRead,
+      prompt("direction"),
+      prompt("repair"),
+    );
+    expect(labelSignals(rows, options).refinement_to_repair).toMatchObject({ value: 1 });
+  });
+
+  it("keeps a passed check through a failed edit, which changed nothing", () => {
+    const failedEdit: Step = ["tool_use_failed", { tool_intent: "edit" }];
+    const rows = cc(
+      "a",
+      prompt("task"),
+      edit,
+      testPass,
+      failedEdit,
       prompt("direction"),
       prompt("repair"),
     );

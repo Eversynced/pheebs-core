@@ -59,7 +59,8 @@ export interface LabelSignalOptions {
 
 interface Fold {
   day: string;
-  // Kept apart because one unlabeled prompt takes a session out of the pushback share.
+  // Kept apart because one unlabeled prompt takes a session out of the pushback share, unless a
+  // gated pushback already decides it.
   labeled: number;
   unlabeled: number;
   pushbacks: number;
