@@ -192,9 +192,7 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
 // A pushback, a repair, a check, or a request for one means someone looked; so does a last word
 // that came after the last edit and was not an approval.
 const endsQuietly = (s: Fold): boolean =>
-  s.labeled + s.unlabeled === 0 ||
-  s.lastPromptIntent === "approval" ||
-  s.lastPromptAt <= s.lastEditAt;
+  s.lastPromptIntent === "approval" || s.lastPromptAt <= s.lastEditAt;
 
 // Only a session whose every prompt is labeled can say nothing was pushed back or repaired.
 const unchallenged = (s: Fold): boolean =>

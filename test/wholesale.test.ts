@@ -122,8 +122,10 @@ describe("wholesale_accept", () => {
       ),
       // One edit with a count is enough to weigh the session.
       ...cc("f", prompt("task"), edit("n/a"), edit(10), edit(10), prompt("pushback")),
+      // A real zero is a count: the session stays in, weighing nothing.
+      ...cc("g", prompt("task"), edit(0), prompt("approval")),
     ];
-    expect(wholesale(rows)).toEqual({ value: 1 / 3, unit: "share", sessions: 2, unchallenged: 1 });
+    expect(wholesale(rows)).toEqual({ value: 1 / 3, unit: "share", sessions: 3, unchallenged: 2 });
   });
 
   it("is insufficient_data with labels but no qualifying session, or no counted line, never zero", () => {
