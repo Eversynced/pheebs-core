@@ -105,15 +105,23 @@ describe("wholesale_accept", () => {
     expect(wholesale(rows)).toEqual({ value: 1 / 6, unit: "share", sessions: 4, unchallenged: 1 });
   });
 
-  it("weighs a session whose lines are not a count at nothing, and keeps it in the population", () => {
+  it("leaves a session with no counted line out of the value and the counts alike", () => {
     const rows = [
       ...cc("a", prompt("task"), edit(10), prompt("approval")),
       ...cc("b", prompt("task"), edit("n/a"), prompt("pushback")),
       ...cc("c", prompt("task"), edit(-3), prompt("pushback")),
       // Past what a number holds, so it would turn the share into NaN.
       ...cc("d", prompt("task"), edit(`1${"0".repeat(400)}`), prompt("pushback")),
+      ...cc(
+        "e",
+        prompt("task"),
+        ["tool_use_completed", { tool_intent: "edit" }],
+        prompt("pushback"),
+      ),
+      // One edit with a count is enough to weigh the session.
+      ...cc("f", prompt("task"), edit("n/a"), edit(10), prompt("pushback")),
     ];
-    expect(wholesale(rows)).toEqual({ value: 1, unit: "share", sessions: 4, unchallenged: 1 });
+    expect(wholesale(rows)).toEqual({ value: 0.5, unit: "share", sessions: 2, unchallenged: 1 });
   });
 
   it("is insufficient_data with labels but no qualifying session, or no counted line, never zero", () => {

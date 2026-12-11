@@ -84,6 +84,8 @@ interface Fold {
   tool: string | undefined;
   edits: number;
   lines: number;
+  /** An edit carried a line count: without one, the session has no weight to put in a share. */
+  measured: boolean;
   /** A check, passed or failed, after an edit; or a labeled prompt asking for one after an edit. */
   verifiedByTool: boolean;
   verifiedByRequest: boolean;
@@ -103,10 +105,10 @@ const isEdit = (row: Row): boolean =>
   field(row, "event") === "tool_use_completed" && field(row, "tool_intent") === "edit";
 
 // Only a plain count weighs anything: a negative, fractional or non-numeric value is not a line count.
-function linesOf(row: Row): number {
+function linesOf(row: Row): number | undefined {
   const lines = field(row, "lines_changed") ?? "";
-  const count = /^[0-9]+$/.test(lines) ? Number(lines) : 0;
-  return Number.isSafeInteger(count) ? count : 0;
+  const count = /^[0-9]+$/.test(lines) ? Number(lines) : undefined;
+  return count !== undefined && Number.isSafeInteger(count) ? count : undefined;
 }
 
 function countPrompt(fold: Fold, ev: Timed, gated: ReadonlySet<string>, passed: boolean): void {
@@ -139,6 +141,7 @@ const emptyFold = (): Fold => ({
   tool: undefined,
   edits: 0,
   lines: 0,
+  measured: false,
   verifiedByTool: false,
   verifiedByRequest: false,
   lastEditAt: Number.NEGATIVE_INFINITY,
@@ -153,7 +156,11 @@ function countTool(fold: Fold, row: Row): void {
 
 function countEdit(fold: Fold, ev: Timed): void {
   fold.edits++;
-  fold.lines += linesOf(ev.row);
+  const lines = linesOf(ev.row);
+  if (lines !== undefined) {
+    fold.lines += lines;
+    fold.measured = true;
+  }
   fold.lastEditAt = ev.at;
 }
 
@@ -297,9 +304,10 @@ export function labelSignals(rows: readonly unknown[], options: LabelSignalOptio
   return countedSignals(sessions, labeled);
 }
 
-// Only Claude Code reports the lines that weigh a session.
+// Only Claude Code reports the lines that weigh a session, and a session that reported none is
+// left out of the counts too, so they describe the same sessions as the value.
 function wholesaleAccept(sessions: Fold[]): WholesaleAccept | Unavailable {
-  const accepted = sessions.filter((s) => s.edits > 0 && s.tool === "claude_code");
+  const accepted = sessions.filter((s) => s.measured && s.tool === "claude_code");
   const share = signal(accepted, "share", wholesaleShare);
   if (!("value" in share)) return share;
   return {
