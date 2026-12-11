@@ -27,9 +27,22 @@ export interface Unavailable {
   reason: LabelSignalReason;
 }
 
+/** `sessions` is the decided population and `with_pushback` the part of it with a pushback. */
+export interface PushbackRate extends Signal {
+  unit: "share";
+  sessions: number;
+  with_pushback: number;
+}
+
+export interface RefinementToRepair extends Signal {
+  unit: "ratio";
+  repairs: number;
+  refinements: number;
+}
+
 export interface LabelSignals {
-  pushback_rate: Signal | Unavailable;
-  refinement_to_repair: Signal | Unavailable;
+  pushback_rate: PushbackRate | Unavailable;
+  refinement_to_repair: RefinementToRepair | Unavailable;
 }
 
 export interface LabelSignalOptions {
@@ -103,16 +116,20 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
   return fold;
 }
 
+const decided = (of: Fold[]): Fold[] =>
+  of.filter((s) => s.pushbacks > 0 || (s.labeled > 0 && s.unlabeled === 0));
+
 const pushbackShare = (of: Fold[]): number | undefined => {
-  const decided = of.filter((s) => s.pushbacks > 0 || (s.labeled > 0 && s.unlabeled === 0));
-  return decided.length
-    ? decided.filter((s) => s.pushbacks > 0).length / decided.length
-    : undefined;
+  const all = decided(of);
+  return all.length ? all.filter((s) => s.pushbacks > 0).length / all.length : undefined;
 };
 
+const sum = (of: Fold[], key: "repairs" | "refinements"): number =>
+  of.reduce((n, s) => n + s[key], 0);
+
 const refinementRatio = (of: Fold[]): number | undefined => {
-  const repairs = of.reduce((n, s) => n + s.repairs, 0);
-  return repairs ? of.reduce((n, s) => n + s.refinements, 0) / repairs : undefined;
+  const repairs = sum(of, "repairs");
+  return repairs ? sum(of, "refinements") / repairs : undefined;
 };
 
 function signal(
@@ -165,8 +182,27 @@ export function labelSignals(rows: readonly unknown[], options: LabelSignalOptio
       refinement_to_repair: { reason: "needs_classifier_gate" },
     };
   }
+  const pushback = signal(sessions, "share", pushbackShare);
+  const refinement = signal(labeled, "ratio", refinementRatio);
+  const population = decided(sessions);
   return {
-    pushback_rate: signal(sessions, "share", pushbackShare),
-    refinement_to_repair: signal(labeled, "ratio", refinementRatio),
+    pushback_rate:
+      "value" in pushback
+        ? {
+            ...pushback,
+            unit: "share",
+            sessions: population.length,
+            with_pushback: population.filter((s) => s.pushbacks > 0).length,
+          }
+        : pushback,
+    refinement_to_repair:
+      "value" in refinement
+        ? {
+            ...refinement,
+            unit: "ratio",
+            repairs: sum(labeled, "repairs"),
+            refinements: sum(labeled, "refinements"),
+          }
+        : refinement,
   };
 }

@@ -42,7 +42,7 @@ describe("labelSignals", () => {
       ...cc("c", prompt("task"), unlabeled),
       ...cc("d", unlabeled),
     ];
-    expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 0.5, unit: "share" });
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({ value: 0.5, unit: "share" });
   });
 
   it("refinement_to_repair counts direction and pushback after a passed check over repairs, and keeps a session's labeled prompts when another is unlabeled", () => {
@@ -64,7 +64,10 @@ describe("labelSignals", () => {
       // Not fully labeled, but its labeled direction still counts: 1 refinement.
       ...cc("d", prompt("task"), edit, testPass, prompt("direction"), unlabeled),
     ];
-    expect(labelSignals(rows, options).refinement_to_repair).toEqual({ value: 2, unit: "ratio" });
+    expect(labelSignals(rows, options).refinement_to_repair).toMatchObject({
+      value: 2,
+      unit: "ratio",
+    });
   });
 
   it("refinement_to_repair is insufficient_data with no repair, never infinite", () => {
@@ -87,7 +90,7 @@ describe("labelSignals", () => {
       // Ended 31 days back: out.
       ...session("b", "2026-09-18", "claude_code", prompt("task"), edit, prompt("approval")),
     ];
-    expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 1, unit: "share" });
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({ value: 1, unit: "share" });
   });
 
   it("draws a weekly trend from two weeks with a value, oldest first", () => {
@@ -96,7 +99,7 @@ describe("labelSignals", () => {
       ...session("b", "2026-10-13", "claude_code", prompt("task"), prompt("approval")),
       ...session("c", "2026-10-13", "claude_code", prompt("task"), prompt("approval")),
     ];
-    expect(labelSignals(rows, options).pushback_rate).toEqual({
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({
       value: 1 / 3,
       unit: "share",
       trend: [1, 0],
@@ -111,7 +114,7 @@ describe("labelSignals", () => {
     });
     expect(
       labelSignals(rows, { ...options, gatedClassifiers: new Set(["other"]) }).pushback_rate,
-    ).toEqual({ value: 0, unit: "share" });
+    ).toMatchObject({ value: 0, unit: "share" });
   });
 
   it("counts a prompt with a gated version but no prompt_intent as unlabeled", () => {
@@ -122,12 +125,12 @@ describe("labelSignals", () => {
     });
     // Beside a labeled prompt it keeps the session from being fully labeled.
     const rows = [...cc("a", prompt("task"), noIntent), ...cc("b", prompt("pushback"))];
-    expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 1, unit: "share" });
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({ value: 1, unit: "share" });
   });
 
   it("keeps an unclassified prompt as a label, so its session stays in the denominator", () => {
     const rows = cc("a", prompt("unclassified"));
-    expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 0, unit: "share" });
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({ value: 0, unit: "share" });
   });
 
   it("clears a passed check on a later failing check, so a pushback after it is not a refinement", () => {
@@ -140,7 +143,10 @@ describe("labelSignals", () => {
       prompt("pushback"),
       prompt("repair"),
     );
-    expect(labelSignals(rows, options).refinement_to_repair).toEqual({ value: 0, unit: "ratio" });
+    expect(labelSignals(rows, options).refinement_to_repair).toMatchObject({
+      value: 0,
+      unit: "ratio",
+    });
   });
 
   it("clears a passed check on an edit after the last pass, and a new pass restores it", () => {
@@ -153,7 +159,10 @@ describe("labelSignals", () => {
       prompt("direction"),
       prompt("repair"),
     );
-    expect(labelSignals(stale, options).refinement_to_repair).toEqual({ value: 0, unit: "ratio" });
+    expect(labelSignals(stale, options).refinement_to_repair).toMatchObject({
+      value: 0,
+      unit: "ratio",
+    });
     const again = cc(
       "a",
       prompt("task"),
@@ -164,7 +173,10 @@ describe("labelSignals", () => {
       prompt("direction"),
       prompt("repair"),
     );
-    expect(labelSignals(again, options).refinement_to_repair).toEqual({ value: 1, unit: "ratio" });
+    expect(labelSignals(again, options).refinement_to_repair).toMatchObject({
+      value: 1,
+      unit: "ratio",
+    });
   });
 
   it("counts a session with a gated pushback as decided even when another prompt is unlabeled", () => {
@@ -174,6 +186,30 @@ describe("labelSignals", () => {
       // Nothing labeled says pushback and one prompt is unlabeled: undecided, so left out.
       ...cc("c", prompt("task"), edit, unlabeled),
     ];
-    expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 0.5, unit: "share" });
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({ value: 0.5, unit: "share" });
+  });
+
+  it("carries the counts behind each value, so one session does not read as a rate", () => {
+    const pushbacks = [
+      ...cc("a", prompt("task"), edit, prompt("pushback")),
+      ...cc("b", prompt("task"), edit, prompt("approval")),
+      ...cc("c", prompt("task"), unlabeled),
+    ];
+    expect(labelSignals(pushbacks, options).pushback_rate).toEqual({
+      value: 0.5,
+      unit: "share",
+      sessions: 2,
+      with_pushback: 1,
+    });
+    const refinements = [
+      ...cc("a", prompt("task"), edit, testPass, prompt("direction"), prompt("repair")),
+      ...cc("b", prompt("task"), edit, testPass, prompt("pushback"), prompt("direction")),
+    ];
+    expect(labelSignals(refinements, options).refinement_to_repair).toEqual({
+      value: 3,
+      unit: "ratio",
+      repairs: 1,
+      refinements: 3,
+    });
   });
 });

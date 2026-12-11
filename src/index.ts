@@ -2,6 +2,8 @@ export type {
   LabelSignalOptions,
   LabelSignalReason,
   LabelSignals,
+  PushbackRate,
+  RefinementToRepair,
   Signal,
   Unavailable,
 } from "./judgement.js";
