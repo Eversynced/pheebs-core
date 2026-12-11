@@ -39,9 +39,22 @@ export interface WholesaleAccept extends Signal {
   unchallenged: number;
 }
 
+/** `sessions` is the decided population and `with_pushback` the part of it with a pushback. */
+export interface PushbackRate extends Signal {
+  unit: "share";
+  sessions: number;
+  with_pushback: number;
+}
+
+export interface RefinementToRepair extends Signal {
+  unit: "ratio";
+  repairs: number;
+  refinements: number;
+}
+
 export interface LabelSignals {
-  pushback_rate: Signal | Unavailable;
-  refinement_to_repair: Signal | Unavailable;
+  pushback_rate: PushbackRate | Unavailable;
+  refinement_to_repair: RefinementToRepair | Unavailable;
   wholesale_accept: WholesaleAccept | Unavailable;
 }
 
@@ -59,7 +72,8 @@ export interface LabelSignalOptions {
 
 interface Fold {
   day: string;
-  // Kept apart because one unlabeled prompt takes a session out of the pushback share.
+  // Kept apart because one unlabeled prompt takes a session out of the pushback share, unless a
+  // gated pushback already decides it.
   labeled: number;
   unlabeled: number;
   pushbacks: number;
@@ -147,15 +161,17 @@ function countEdit(fold: Fold, ev: Timed): void {
 // the signals so a signal that needs another count adds a field here and nothing else.
 function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
   const fold = emptyFold();
-  // Any earlier check counts, whether or not an edit came first, and a later failure does not undo it.
+  // The state is "working": a check passed and nothing has failed or changed since.
   let passed = false;
   for (const ev of events) {
     if (ev.day > fold.day) fold.day = ev.day;
     countTool(fold, ev.row);
-    if (isEdit(ev.row)) countEdit(fold, ev);
-    else if (isVerify(ev.row)) {
+    if (isEdit(ev.row)) {
+      countEdit(fold, ev);
+      passed = false;
+    } else if (isVerify(ev.row)) {
       if (fold.edits > 0) fold.verifiedByTool = true;
-      passed ||= isCheck(ev.row);
+      passed = isCheck(ev.row);
     } else if (field(ev.row, "event") === "prompt_submitted") countPrompt(fold, ev, gated, passed);
   }
   return fold;
@@ -175,14 +191,20 @@ const unchallenged = (s: Fold): boolean =>
   !s.verifiedByRequest &&
   endsQuietly(s);
 
+const decided = (of: Fold[]): Fold[] =>
+  of.filter((s) => s.pushbacks > 0 || (s.labeled > 0 && s.unlabeled === 0));
+
 const pushbackShare = (of: Fold[]): number | undefined => {
-  const full = of.filter((s) => s.labeled > 0 && s.unlabeled === 0);
-  return full.length ? full.filter((s) => s.pushbacks > 0).length / full.length : undefined;
+  const all = decided(of);
+  return all.length ? all.filter((s) => s.pushbacks > 0).length / all.length : undefined;
 };
 
+const sum = (of: Fold[], key: "repairs" | "refinements"): number =>
+  of.reduce((n, s) => n + s[key], 0);
+
 const refinementRatio = (of: Fold[]): number | undefined => {
-  const repairs = of.reduce((n, s) => n + s.repairs, 0);
-  return repairs ? of.reduce((n, s) => n + s.refinements, 0) / repairs : undefined;
+  const repairs = sum(of, "repairs");
+  return repairs ? sum(of, "refinements") / repairs : undefined;
 };
 
 const wholesaleShare = (of: Fold[]): number | undefined => {
@@ -210,14 +232,41 @@ function signal(
   return { value, unit, ...(trend.length >= 2 && { trend }) };
 }
 
+function countedSignals(sessions: Fold[], labeled: Fold[]): LabelSignals {
+  const pushback = signal(sessions, "share", pushbackShare);
+  const refinement = signal(labeled, "ratio", refinementRatio);
+  const population = decided(sessions);
+  return {
+    pushback_rate:
+      "value" in pushback
+        ? {
+            ...pushback,
+            unit: "share",
+            sessions: population.length,
+            with_pushback: population.filter((s) => s.pushbacks > 0).length,
+          }
+        : pushback,
+    refinement_to_repair:
+      "value" in refinement
+        ? {
+            ...refinement,
+            unit: "ratio",
+            repairs: sum(labeled, "repairs"),
+            refinements: sum(labeled, "refinements"),
+          }
+        : refinement,
+    wholesale_accept: wholesaleAccept(sessions),
+  };
+}
+
 /**
- * The share of fully labeled sessions with a pushback, and refinements per repair, both from
+ * The share of decided sessions with a pushback, and refinements per repair, both from
  * prompt labels under the caller's gated classifier versions.
  *
- * A prompt with no gated label might have been a pushback, so a session holding one is left out
- * of the share rather than counted as clean. The ratio sums over every session with a label, since
- * a refinement or repair that was labeled is a fact whatever the session's other prompts were.
- * An empty denominator is a reason, never a zero.
+ * A prompt with no gated label might have been a pushback, so a session holding one is decided only
+ * by a gated pushback, and is otherwise left out of the share rather than counted as clean. The
+ * ratio sums over every session with a label, since a refinement or repair that was labeled is a
+ * fact whatever the session's other prompts were. An empty denominator is a reason, never a zero.
  */
 export function labelSignals(rows: readonly unknown[], options: LabelSignalOptions): LabelSignals {
   const since = isoDay(new Date(options.today.getTime() - options.days * 86_400_000));
@@ -242,11 +291,7 @@ export function labelSignals(rows: readonly unknown[], options: LabelSignalOptio
       wholesale_accept: { reason: "needs_classifier_gate" },
     };
   }
-  return {
-    pushback_rate: signal(sessions, "share", pushbackShare),
-    refinement_to_repair: signal(labeled, "ratio", refinementRatio),
-    wholesale_accept: wholesaleAccept(sessions),
-  };
+  return countedSignals(sessions, labeled);
 }
 
 // Only a session whose every prompt is labeled can say it had no pushback or repair, and only
