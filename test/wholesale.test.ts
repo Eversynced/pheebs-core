@@ -84,14 +84,25 @@ describe("wholesale_accept", () => {
     expect(wholesale(rows)).toMatchObject({ sessions: 3, unchallenged: 2, value: 2 / 3 });
   });
 
-  it("leaves out sessions with no edit, from another tool, or not fully labeled", () => {
+  it("leaves out sessions with no edit or from another tool", () => {
     const rows = [
       ...cc("a", prompt("task"), edit(10), prompt("approval")),
       ...cc("no-edit", prompt("task"), prompt("approval")),
       ...session("cursor", "2026-10-13", "cursor", prompt("task"), edit(50), prompt("approval")),
-      ...cc("partly", prompt("task"), edit(50), unlabeled),
     ];
     expect(wholesale(rows)).toEqual({ value: 1, unit: "share", sessions: 1, unchallenged: 1 });
+  });
+
+  it("keeps an edited session with an unlabeled prompt in the population, challenged unless unchecked", () => {
+    const rows = [
+      ...cc("a", prompt("task"), edit(10), prompt("approval")),
+      // A check after the edit challenges it whatever the unlabeled prompt says.
+      ...cc("checked", prompt("task"), edit(10), testPass, unlabeled),
+      ...cc("pushed", prompt("pushback"), edit(30), unlabeled),
+      // Nothing shows it was checked, but one prompt is unlabeled, so it is not called unchallenged.
+      ...cc("unknown", prompt("task"), edit(10), unlabeled),
+    ];
+    expect(wholesale(rows)).toEqual({ value: 1 / 6, unit: "share", sessions: 4, unchallenged: 1 });
   });
 
   it("weighs a session whose lines are not a count at nothing, and keeps it in the population", () => {

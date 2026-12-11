@@ -184,7 +184,10 @@ const endsQuietly = (s: Fold): boolean =>
   s.lastPromptIntent === "approval" ||
   s.lastPromptAt <= s.lastEditAt;
 
+// Only a session whose every prompt is labeled can say nothing was pushed back or repaired.
 const unchallenged = (s: Fold): boolean =>
+  s.labeled > 0 &&
+  s.unlabeled === 0 &&
   s.pushbacks === 0 &&
   s.repairs === 0 &&
   !s.verifiedByTool &&
@@ -294,12 +297,9 @@ export function labelSignals(rows: readonly unknown[], options: LabelSignalOptio
   return countedSignals(sessions, labeled);
 }
 
-// Only a session whose every prompt is labeled can say it had no pushback or repair, and only
-// Claude Code reports the lines that weigh it.
+// Only Claude Code reports the lines that weigh a session.
 function wholesaleAccept(sessions: Fold[]): WholesaleAccept | Unavailable {
-  const accepted = sessions.filter(
-    (s) => s.labeled > 0 && s.unlabeled === 0 && s.edits > 0 && s.tool === "claude_code",
-  );
+  const accepted = sessions.filter((s) => s.edits > 0 && s.tool === "claude_code");
   const share = signal(accepted, "share", wholesaleShare);
   if (!("value" in share)) return share;
   return {
