@@ -31,6 +31,7 @@ const unlabeled: Step = [
 ];
 const edit: Step = ["tool_use_completed", { tool_intent: "edit", lines_changed: 5 }];
 const testPass: Step = ["tool_use_completed", { tool_intent: "test_run" }];
+const testFail: Step = ["tool_use_failed", { tool_intent: "test_run" }];
 
 describe("labelSignals", () => {
   it("pushback_rate is the share of fully labeled sessions with a pushback", () => {
@@ -127,5 +128,42 @@ describe("labelSignals", () => {
   it("keeps an unclassified prompt as a label, so its session stays in the denominator", () => {
     const rows = cc("a", prompt("unclassified"));
     expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 0, unit: "share" });
+  });
+
+  it("clears a passed check on a later failing check, so a pushback after it is not a refinement", () => {
+    const rows = cc(
+      "a",
+      prompt("task"),
+      edit,
+      testPass,
+      testFail,
+      prompt("pushback"),
+      prompt("repair"),
+    );
+    expect(labelSignals(rows, options).refinement_to_repair).toEqual({ value: 0, unit: "ratio" });
+  });
+
+  it("clears a passed check on an edit after the last pass, and a new pass restores it", () => {
+    const stale = cc(
+      "a",
+      prompt("task"),
+      edit,
+      testPass,
+      edit,
+      prompt("direction"),
+      prompt("repair"),
+    );
+    expect(labelSignals(stale, options).refinement_to_repair).toEqual({ value: 0, unit: "ratio" });
+    const again = cc(
+      "a",
+      prompt("task"),
+      edit,
+      testPass,
+      edit,
+      testPass,
+      prompt("direction"),
+      prompt("repair"),
+    );
+    expect(labelSignals(again, options).refinement_to_repair).toEqual({ value: 1, unit: "ratio" });
   });
 });

@@ -59,6 +59,13 @@ const isCheck = (row: Row): boolean =>
   field(row, "event") === "tool_use_completed" &&
   VERIFY_INTENTS.has(field(row, "tool_intent") ?? "");
 
+// What a pass stops vouching for: a check that failed since, or an edit it never saw.
+const breaksPass = (row: Row): boolean => {
+  const intent = field(row, "tool_intent") ?? "";
+  if (field(row, "event") === "tool_use_failed") return VERIFY_INTENTS.has(intent);
+  return field(row, "event") === "tool_use_completed" && intent === "edit";
+};
+
 function countPrompt(fold: Fold, row: Row, gated: ReadonlySet<string>, passed: boolean): void {
   const version = field(row, "classifier_version");
   const intent = field(row, "prompt_intent");
@@ -85,11 +92,12 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
     repairs: 0,
     refinements: 0,
   };
-  // Any earlier check counts, whether or not an edit came first, and a later failure does not undo it.
+  // The state is "working": a check passed and nothing has failed or changed since.
   let passed = false;
   for (const { row, day } of events) {
     if (day > fold.day) fold.day = day;
     if (isCheck(row)) passed = true;
+    else if (breaksPass(row)) passed = false;
     if (field(row, "event") === "prompt_submitted") countPrompt(fold, row, gated, passed);
   }
   return fold;
