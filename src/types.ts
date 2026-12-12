@@ -1,3 +1,6 @@
+import type { PushbackRate, RefinementToRepair, WholesaleAccept } from "./judgement.js";
+import type { ModelFit } from "./model-fit.js";
+import type { RepairAttribution } from "./repair-attribution.js";
 import type { Competency } from "./repertoire.js";
 
 export type { Competency, CompetencyState, PracticeState } from "./repertoire.js";
@@ -19,16 +22,30 @@ export type RepertoireSection =
 
 export type VerificationCoverage = { value: number; unit: "share"; trend?: number[] };
 
+export type SignalName =
+  | "verification_coverage"
+  | "pushback_rate"
+  | "refinement_to_repair"
+  | "wholesale_accept"
+  | "model_fit"
+  | "repair_attribution";
+
+/** `no_usage` is only for the two signals that need to know which model ran. */
+export type SignalReason = "insufficient_data" | "needs_classifier_gate" | "no_usage";
+
+/**
+ * Each signal is either a key with its value or a key of `unavailable` with the reason it is
+ * missing, never both and never neither, so a missing value is never read as zero.
+ */
 export interface JudgementSignals {
   enabled: true;
   verification_coverage?: VerificationCoverage;
-  unavailable: {
-    verification_coverage?: "insufficient_data" | "needs_classifier_gate";
-    pushback_rate: "needs_backend";
-    refinement_to_repair: "needs_backend";
-    wholesale_accept: "needs_backend";
-    model_fit: "needs_backend";
-  };
+  pushback_rate?: PushbackRate;
+  refinement_to_repair?: RefinementToRepair;
+  wholesale_accept?: WholesaleAccept;
+  model_fit?: ModelFit;
+  repair_attribution?: RepairAttribution;
+  unavailable: Partial<Record<SignalName, SignalReason>>;
 }
 
 export interface LocalReport {
@@ -44,4 +61,9 @@ export interface ReportOptions {
   today: Date;
   /** The log was written on Windows, where some detectors are unverified. Defaults to false. */
   windows?: boolean;
+  /**
+   * Classifier versions whose labels count. The caller owns the list; absent means none, so every
+   * signal built on prompt labels reports `needs_classifier_gate`.
+   */
+  gatedClassifiers?: ReadonlySet<string>;
 }

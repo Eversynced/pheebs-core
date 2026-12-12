@@ -1,5 +1,8 @@
+import { labelSignals } from "./judgement.js";
+import { modelFit } from "./model-fit.js";
+import { repairAttribution } from "./repair-attribution.js";
 import { repertoireSection } from "./repertoire.js";
-import type { LocalReport, ReportOptions } from "./types.js";
+import type { JudgementSignals, LocalReport, ReportOptions, SignalName } from "./types.js";
 import { verificationCoverage } from "./verification.js";
 
 /**
@@ -7,15 +10,14 @@ import { verificationCoverage } from "./verification.js";
  * added, removed or changes meaning. It is not a key of the report: a report must stay
  * byte-identical for the same events, and a consumer reads the version from the package.
  */
-export const REPORT_SCHEMA_VERSION = "1";
+export const REPORT_SCHEMA_VERSION = "2";
 
 /**
  * The report a backend's `/insights` would answer, built from events alone, in the shape of a
  * backend's insights answer, so one reader can draw either. `local` marks it for a script reading the JSON.
  *
- * Of the judgement signals only verification coverage can come from the events, since its checks
- * are tool events. The other four rest on prompt labels from a classifier and on telemetry
- * exported to a backend. `unavailable` names why each one is missing.
+ * Every judgement signal is a key with its value or a reason in `unavailable`. The ones built on
+ * prompt labels count only labels under `gatedClassifiers`, which the caller owns.
  *
  * Rows are untrusted: one of the wrong shape is skipped, never thrown on. The options are the
  * caller's to get right: `days` a whole number of at least 1 and `today` a valid date, or the
@@ -23,26 +25,34 @@ export const REPORT_SCHEMA_VERSION = "1";
  */
 export function buildLocalReport(
   events: readonly unknown[],
-  { days, today, windows = false }: ReportOptions,
+  { days, today, windows = false, gatedClassifiers = new Set() }: ReportOptions,
 ): LocalReport {
   const rows = [...events];
-  const coverage = verificationCoverage(rows, days, today);
+  const labelOptions = { days, today, gatedClassifiers };
+  const judged: Record<Exclude<SignalName, "verification_coverage">, object> = {
+    ...labelSignals(rows, labelOptions),
+    model_fit: modelFit(rows, labelOptions),
+    repair_attribution: repairAttribution(rows, labelOptions),
+  };
   return {
     local: true,
     days,
     sections: {
       repertoire: repertoireSection(rows, today, windows),
-      judgement_signals: {
-        enabled: true,
-        ...("value" in coverage && { verification_coverage: coverage }),
-        unavailable: {
-          ...("reason" in coverage && { verification_coverage: coverage.reason }),
-          pushback_rate: "needs_backend",
-          refinement_to_repair: "needs_backend",
-          wholesale_accept: "needs_backend",
-          model_fit: "needs_backend",
-        },
-      },
+      judgement_signals: judgementSignals({
+        verification_coverage: verificationCoverage(rows, days, today),
+        ...judged,
+      }),
     },
   };
+}
+
+function judgementSignals(results: Record<SignalName, object>): JudgementSignals {
+  const signals: Record<string, unknown> = { enabled: true };
+  const unavailable: Record<string, unknown> = {};
+  for (const [name, result] of Object.entries(results)) {
+    if ("reason" in result) unavailable[name] = result.reason;
+    else signals[name] = result;
+  }
+  return { ...signals, unavailable } as unknown as JudgementSignals;
 }

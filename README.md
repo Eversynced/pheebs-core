@@ -14,7 +14,7 @@ const report = buildLocalReport(events, { days: 30, today: new Date(), windows: 
 
 | Export | What it is |
 | --- | --- |
-| `buildLocalReport(events, { days, today, windows? })` | The report for a list of events. `days` is the verification-coverage window. `today` is the end of every window. `windows` says the log came from Windows, where some detectors are unverified. |
+| `buildLocalReport(events, { days, today, windows?, gatedClassifiers? })` | The report for a list of events. `days` is the window of the judgement signals. `today` is the end of every window. `windows` says the log came from Windows, where some detectors are unverified. `gatedClassifiers` is the set of classifier versions whose prompt labels count; with none, every signal built on labels reports `needs_classifier_gate`. |
 | `REPORT_SCHEMA_VERSION` | The version of the report's JSON shape, a string. |
 | `GATED_SHIP_SEQUENCE` | The regex a reader applies to a `command_sequence` to find a test-gated ship. |
 | Types | `LocalReport`, `RepertoireSection`, `JudgementSignals`, `ReportOptions`, `Competency`, and the state types. |

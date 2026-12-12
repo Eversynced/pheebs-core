@@ -59,10 +59,11 @@
         ]
       },
       "unavailable": {
-        "pushback_rate": "needs_backend",
-        "refinement_to_repair": "needs_backend",
-        "wholesale_accept": "needs_backend",
-        "model_fit": "needs_backend"
+        "pushback_rate": "needs_classifier_gate",
+        "refinement_to_repair": "needs_classifier_gate",
+        "wholesale_accept": "needs_classifier_gate",
+        "model_fit": "needs_classifier_gate",
+        "repair_attribution": "needs_classifier_gate"
       }
     }
   }
