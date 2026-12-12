@@ -31,6 +31,7 @@ const unlabeled: Step = [
 ];
 const edit: Step = ["tool_use_completed", { tool_intent: "edit", lines_changed: 5 }];
 const testPass: Step = ["tool_use_completed", { tool_intent: "test_run" }];
+const testFail: Step = ["tool_use_failed", { tool_intent: "test_run" }];
 
 describe("labelSignals", () => {
   it("pushback_rate is the share of fully labeled sessions with a pushback", () => {
@@ -41,7 +42,7 @@ describe("labelSignals", () => {
       ...cc("c", prompt("task"), unlabeled),
       ...cc("d", unlabeled),
     ];
-    expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 0.5, unit: "share" });
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({ value: 0.5, unit: "share" });
   });
 
   it("refinement_to_repair counts direction and pushback after a passed check over repairs, and keeps a session's labeled prompts when another is unlabeled", () => {
@@ -63,7 +64,10 @@ describe("labelSignals", () => {
       // Not fully labeled, but its labeled direction still counts: 1 refinement.
       ...cc("d", prompt("task"), edit, testPass, prompt("direction"), unlabeled),
     ];
-    expect(labelSignals(rows, options).refinement_to_repair).toEqual({ value: 2, unit: "ratio" });
+    expect(labelSignals(rows, options).refinement_to_repair).toMatchObject({
+      value: 2,
+      unit: "ratio",
+    });
   });
 
   it("refinement_to_repair is insufficient_data with no repair, never infinite", () => {
@@ -86,7 +90,7 @@ describe("labelSignals", () => {
       // Ended 31 days back: out.
       ...session("b", "2026-09-18", "claude_code", prompt("task"), edit, prompt("approval")),
     ];
-    expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 1, unit: "share" });
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({ value: 1, unit: "share" });
   });
 
   it("draws a weekly trend from two weeks with a value, oldest first", () => {
@@ -95,7 +99,7 @@ describe("labelSignals", () => {
       ...session("b", "2026-10-13", "claude_code", prompt("task"), prompt("approval")),
       ...session("c", "2026-10-13", "claude_code", prompt("task"), prompt("approval")),
     ];
-    expect(labelSignals(rows, options).pushback_rate).toEqual({
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({
       value: 1 / 3,
       unit: "share",
       trend: [1, 0],
@@ -111,7 +115,7 @@ describe("labelSignals", () => {
     });
     expect(
       labelSignals(rows, { ...options, gatedClassifiers: new Set(["other"]) }).pushback_rate,
-    ).toEqual({ value: 0, unit: "share" });
+    ).toMatchObject({ value: 0, unit: "share" });
   });
 
   it("counts a prompt with a gated version but no prompt_intent as unlabeled", () => {
@@ -123,11 +127,135 @@ describe("labelSignals", () => {
     });
     // Beside a labeled prompt it keeps the session from being fully labeled.
     const rows = [...cc("a", prompt("task"), noIntent), ...cc("b", prompt("pushback"))];
-    expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 1, unit: "share" });
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({ value: 1, unit: "share" });
   });
 
   it("keeps an unclassified prompt as a label, so its session stays in the denominator", () => {
     const rows = cc("a", prompt("unclassified"));
-    expect(labelSignals(rows, options).pushback_rate).toEqual({ value: 0, unit: "share" });
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({ value: 0, unit: "share" });
+  });
+
+  it("clears a passed check on a later failing check, so a pushback after it is not a refinement", () => {
+    const rows = cc(
+      "a",
+      prompt("task"),
+      edit,
+      testPass,
+      testFail,
+      prompt("pushback"),
+      prompt("repair"),
+    );
+    expect(labelSignals(rows, options).refinement_to_repair).toMatchObject({
+      value: 0,
+      unit: "ratio",
+    });
+  });
+
+  it("clears a passed check on an edit after the last pass, and a new pass restores it", () => {
+    const stale = cc(
+      "a",
+      prompt("task"),
+      edit,
+      testPass,
+      edit,
+      prompt("direction"),
+      prompt("repair"),
+    );
+    expect(labelSignals(stale, options).refinement_to_repair).toMatchObject({
+      value: 0,
+      unit: "ratio",
+    });
+    const again = cc(
+      "a",
+      prompt("task"),
+      edit,
+      testPass,
+      edit,
+      testPass,
+      prompt("direction"),
+      prompt("repair"),
+    );
+    expect(labelSignals(again, options).refinement_to_repair).toMatchObject({
+      value: 1,
+      unit: "ratio",
+    });
+  });
+
+  it("counts a session with a gated pushback as decided even when another prompt is unlabeled", () => {
+    const rows = [
+      ...cc("a", prompt("task"), edit, prompt("pushback"), unlabeled),
+      ...cc("b", prompt("task"), edit, prompt("approval")),
+      ...cc("c", prompt("task"), edit, unlabeled),
+    ];
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({ value: 0.5, unit: "share" });
+  });
+
+  it("carries the counts behind each value, so one session does not read as a rate", () => {
+    const pushbacks = [
+      ...cc("a", prompt("task"), edit, prompt("pushback")),
+      ...cc("b", prompt("task"), edit, prompt("approval")),
+      ...cc("c", prompt("task"), unlabeled),
+      ...cc("d", prompt("pushback"), unlabeled),
+    ];
+    expect(labelSignals(pushbacks, options).pushback_rate).toEqual({
+      value: 2 / 3,
+      unit: "share",
+      sessions: 3,
+      with_pushback: 2,
+    });
+    const refinements = [
+      ...cc("a", prompt("task"), edit, testPass, prompt("direction"), prompt("repair")),
+      ...cc("b", prompt("task"), edit, testPass, prompt("pushback"), prompt("direction")),
+    ];
+    expect(labelSignals(refinements, options).refinement_to_repair).toEqual({
+      value: 3,
+      unit: "ratio",
+      repairs: 1,
+      refinements: 3,
+    });
+  });
+
+  it("keeps a passed check through a read or a failed tool that is not a check", () => {
+    const read: Step = ["tool_use_completed", { tool_intent: "read" }];
+    const failedRead: Step = ["tool_use_failed", { tool_intent: "read" }];
+    const rows = cc(
+      "a",
+      prompt("task"),
+      edit,
+      testPass,
+      read,
+      failedRead,
+      prompt("direction"),
+      prompt("repair"),
+    );
+    expect(labelSignals(rows, options).refinement_to_repair).toMatchObject({ value: 1 });
+  });
+
+  it("keeps a passed check through a failed edit, which changed nothing", () => {
+    const failedEdit: Step = ["tool_use_failed", { tool_intent: "edit" }];
+    const rows = cc(
+      "a",
+      prompt("task"),
+      edit,
+      testPass,
+      failedEdit,
+      prompt("direction"),
+      prompt("repair"),
+    );
+    expect(labelSignals(rows, options).refinement_to_repair).toMatchObject({ value: 1 });
+  });
+
+  it("counts an interrupt as a pushback, even when no prompt says so", () => {
+    const interrupt: Step = ["tool_use_failed", { tool_intent: "shell", is_interrupt: true }];
+    const failure: Step = ["tool_use_failed", { tool_intent: "shell", is_interrupt: false }];
+    const rows = [
+      ...cc("a", prompt("task"), edit, interrupt, prompt("approval")),
+      ...cc("b", prompt("task"), edit, failure, prompt("approval")),
+      ...cc("c", prompt("task"), edit, interrupt, unlabeled),
+    ];
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({
+      sessions: 3,
+      with_pushback: 2,
+    });
   });
 });

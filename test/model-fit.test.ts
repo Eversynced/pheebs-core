@@ -91,8 +91,14 @@ describe("modelFit", () => {
     expect(fitOf(rows)).toMatchObject({ split: { fit: 1, under_powered: 1, over_provisioned: 0 } });
   });
 
-  it("needs no scope on a prompt that is not a task, a repair or unclassified", () => {
-    const rows = run("a", task("bounded"), task(undefined, "approval"), usage("claude-sonnet-5"));
+  it("needs no scope on a prompt that is not a task or a repair, unclassified included", () => {
+    const rows = run(
+      "a",
+      task("bounded"),
+      task(undefined, "approval"),
+      task(undefined, "unclassified"),
+      usage("claude-sonnet-5"),
+    );
     expect(fitOf(rows)).toMatchObject({ sessions: 1, split: { fit: 1 } });
   });
 
@@ -172,6 +178,32 @@ describe("modelFit", () => {
 
     const nothingJudged = run("b", task("bounded"), usage("grok-4.7"));
     expect(fitOf(nothingJudged)).toEqual({ reason: "insufficient_data" });
+  });
+
+  it("says no_usage, not insufficient_data, when no session in the window has a usage row", () => {
+    const noUsage = [
+      ...run("a", task("bounded")),
+      ...run("b", task("cross_cutting"), task("bounded", "repair")),
+    ];
+    expect(fitOf(noUsage)).toEqual({ reason: "no_usage" });
+    expect(fitOf(run("c", task("bounded"), usage("  ")))).toEqual({ reason: "no_usage" });
+  });
+
+  it("keeps no_usage for a window with no usage at all, and not for one where usage exists", () => {
+    const unsized = [
+      ...run("a", task("bounded")),
+      ...run("b", task(undefined), usage("claude-sonnet-5-5")),
+    ];
+    expect(fitOf(unsized)).toEqual({ reason: "insufficient_data" });
+    expect(fitOf(run("c", task("bounded"), usage("grok-4.7")))).toEqual({
+      reason: "insufficient_data",
+    });
+    expect(
+      fitOf([
+        ...run("d", task("bounded")),
+        ...run("e", task("bounded"), usage("claude-sonnet-5-5")),
+      ]),
+    ).toMatchObject({ sessions: 1, undecided: 1 });
   });
 
   it("dates a session by its first event, so late usage does not move it, and trends by week", () => {

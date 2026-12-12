@@ -40,6 +40,14 @@ export function modelClass(model: string): ModelClass | undefined {
 }
 
 /**
+ * Why the fit is missing. `no_usage` means no session in the window has a usage row, so no model is
+ * known, as opposed to `insufficient_data`, where models are known but nothing could be judged.
+ */
+export interface ModelFitUnavailable {
+  reason: Unavailable["reason"] | "no_usage";
+}
+
+/**
  * Whether the models a session ran on matched the size of its work. `sessions` is the denominator:
  * the sessions that could be judged, not every sized one. `undecided` counts sized sessions that
  * could not be judged (no usage rows, no task or repair prompt, or a model off the table), which
@@ -62,11 +70,9 @@ interface SessionFit {
   widest: number | undefined;
   ranks: number[];
   offTable: boolean;
+  hasUsage: boolean;
 }
 
-// A label with these intents is a claim about the work, so it needs a scope; the others (an
-// approval, a direction) are not about its size.
-const SCOPED_INTENTS = new Set(["task", "repair", "unclassified"]);
 const SIZING_INTENTS = new Set(["task", "repair"]);
 
 function countPrompt(fold: SessionFit, row: Row, gated: ReadonlySet<string>): void {
@@ -78,15 +84,16 @@ function countPrompt(fold: SessionFit, row: Row, gated: ReadonlySet<string>): vo
     return;
   }
   fold.labeled++;
-  if (!SCOPED_INTENTS.has(intent)) return;
+  if (!SIZING_INTENTS.has(intent)) return;
   const scope = SCOPES.indexOf(field(row, "task_scope") as TaskScope);
   if (scope < 0) fold.sized = false;
-  else if (SIZING_INTENTS.has(intent)) fold.widest = Math.max(fold.widest ?? scope, scope);
+  else fold.widest = Math.max(fold.widest ?? scope, scope);
 }
 
 function countUsage(fold: SessionFit, row: Row): void {
   const model = field(row, "model");
   if (!model?.trim()) return;
+  fold.hasUsage = true;
   const cls = modelClass(model);
   if (cls === undefined) fold.offTable = true;
   else fold.ranks.push(CLASSES.indexOf(cls));
@@ -102,6 +109,7 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): SessionFit {
     widest: undefined,
     ranks: [],
     offTable: false,
+    hasUsage: false,
   };
   for (const { row } of events) {
     const event = field(row, "event");
@@ -149,12 +157,13 @@ const fitShare = (of: Judged[]): number | undefined =>
 export function modelFit(
   rows: readonly unknown[],
   options: LabelSignalOptions,
-): ModelFit | Unavailable {
+): ModelFit | ModelFitUnavailable {
   const since = isoDay(new Date(options.today.getTime() - options.days * 86_400_000));
   const sessions = bySession(timedRows(rows))
     .map((events) => foldSession(events, options.gatedClassifiers))
     .filter((s) => s.day >= since);
   if (!sessions.some((s) => s.labeled > 0)) return { reason: "needs_classifier_gate" };
+  if (!sessions.some((s) => s.hasUsage)) return { reason: "no_usage" };
 
   const sized = sessions.filter((s) => s.sized && s.labeled > 0);
   const judged: Judged[] = [];

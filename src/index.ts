@@ -2,12 +2,14 @@ export type {
   LabelSignalOptions,
   LabelSignalReason,
   LabelSignals,
+  PushbackRate,
+  RefinementToRepair,
   Signal,
   Unavailable,
   WholesaleAccept,
 } from "./judgement.js";
 export { labelSignals } from "./judgement.js";
-export type { ModelClass, ModelFit, TaskScope } from "./model-fit.js";
+export type { ModelClass, ModelFit, ModelFitUnavailable, TaskScope } from "./model-fit.js";
 export { modelClass, modelFit } from "./model-fit.js";
 export type { RepairAttribution, RepairReading } from "./repair-attribution.js";
 export { repairAttribution } from "./repair-attribution.js";
