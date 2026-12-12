@@ -40,6 +40,14 @@ export function modelClass(model: string): ModelClass | undefined {
 }
 
 /**
+ * Why the fit is missing. `no_usage` means no session in the window has a usage row, so no model is
+ * known, as opposed to `insufficient_data`, where models are known but nothing could be judged.
+ */
+export interface ModelFitUnavailable {
+  reason: Unavailable["reason"] | "no_usage";
+}
+
+/**
  * Whether the models a session ran on matched the size of its work. `sessions` is the denominator:
  * the sessions that could be judged, not every sized one. `undecided` counts sized sessions that
  * could not be judged (no usage rows, no task or repair prompt, or a model off the table), which
@@ -62,6 +70,7 @@ interface SessionFit {
   widest: number | undefined;
   ranks: number[];
   offTable: boolean;
+  hasUsage: boolean;
 }
 
 // Only these intents are a claim about the work, so only they carry a scope and size it; the
@@ -86,6 +95,7 @@ function countPrompt(fold: SessionFit, row: Row, gated: ReadonlySet<string>): vo
 function countUsage(fold: SessionFit, row: Row): void {
   const model = field(row, "model");
   if (!model?.trim()) return;
+  fold.hasUsage = true;
   const cls = modelClass(model);
   if (cls === undefined) fold.offTable = true;
   else fold.ranks.push(CLASSES.indexOf(cls));
@@ -101,6 +111,7 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): SessionFit {
     widest: undefined,
     ranks: [],
     offTable: false,
+    hasUsage: false,
   };
   for (const { row } of events) {
     const event = field(row, "event");
@@ -136,12 +147,15 @@ const fitShare = (of: Judged[]): number | undefined =>
 export function modelFit(
   rows: readonly unknown[],
   options: LabelSignalOptions,
-): ModelFit | Unavailable {
+): ModelFit | ModelFitUnavailable {
   const since = isoDay(new Date(options.today.getTime() - options.days * 86_400_000));
   const sessions = bySession(timedRows(rows))
     .map((events) => foldSession(events, options.gatedClassifiers))
     .filter((s) => s.day >= since);
   if (!sessions.some((s) => s.labeled > 0)) return { reason: "needs_classifier_gate" };
+  // The model comes only from usage rows, which a client with no backend may not have written, so
+  // a window without any is not data that more waiting would fill.
+  if (!sessions.some((s) => s.hasUsage)) return { reason: "no_usage" };
 
   const sized = sessions.filter((s) => s.sized && s.labeled > 0);
   const judged: Judged[] = [];
