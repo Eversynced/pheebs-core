@@ -73,8 +73,6 @@ interface SessionFit {
   hasUsage: boolean;
 }
 
-// Only these intents are a claim about the work, so only they carry a scope and size it; the
-// others (an approval, a direction, an unclassified prompt) are not about its size.
 const SIZING_INTENTS = new Set(["task", "repair"]);
 
 function countPrompt(fold: SessionFit, row: Row, gated: ReadonlySet<string>): void {
@@ -153,8 +151,6 @@ export function modelFit(
     .map((events) => foldSession(events, options.gatedClassifiers))
     .filter((s) => s.day >= since);
   if (!sessions.some((s) => s.labeled > 0)) return { reason: "needs_classifier_gate" };
-  // The model comes only from usage rows, which a client with no backend may not have written, so
-  // a window without any is not data that more waiting would fill.
   if (!sessions.some((s) => s.hasUsage)) return { reason: "no_usage" };
 
   const sized = sessions.filter((s) => s.sized && s.labeled > 0);

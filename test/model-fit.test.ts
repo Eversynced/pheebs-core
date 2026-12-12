@@ -186,22 +186,18 @@ describe("modelFit", () => {
       ...run("b", task("cross_cutting"), task("bounded", "repair")),
     ];
     expect(fitOf(noUsage)).toEqual({ reason: "no_usage" });
-    // A usage row with no model is no usage.
     expect(fitOf(run("c", task("bounded"), usage("  ")))).toEqual({ reason: "no_usage" });
   });
 
   it("keeps no_usage for a window with no usage at all, and not for one where usage exists", () => {
-    // Usage exists, but only in a session that is not sized: waiting for data can help.
     const unsized = [
       ...run("a", task("bounded")),
       ...run("b", task(undefined), usage("claude-sonnet-5-5")),
     ];
     expect(fitOf(unsized)).toEqual({ reason: "insufficient_data" });
-    // Usage exists, but only for a model off the table.
     expect(fitOf(run("c", task("bounded"), usage("grok-4.7")))).toEqual({
       reason: "insufficient_data",
     });
-    // One session with usage is enough to judge, the one without is undecided.
     expect(
       fitOf([
         ...run("d", task("bounded")),
