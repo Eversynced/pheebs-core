@@ -57,13 +57,16 @@ export interface LabelSignalOptions {
   gatedClassifiers: ReadonlySet<string>;
 }
 
-interface Fold {
+export interface Fold {
   day: string;
   // Kept apart because one unlabeled prompt takes a session out of the pushback share.
   labeled: number;
   unlabeled: number;
   pushbacks: number;
   repairs: number;
+  contextDirection: number;
+  sizing: number;
+  openEnded: number;
   /** A direction or pushback after a check had passed: the engineer steering past green. */
   refinements: number;
   /** The least tool name seen, so one session is never split between tools. */
@@ -95,6 +98,13 @@ function linesOf(row: Row): number {
   return Number.isSafeInteger(count) ? count : 0;
 }
 
+function countShape(fold: Fold, row: Row, intent: string): void {
+  if (intent === "context" || intent === "direction") fold.contextDirection++;
+  if (intent !== "task" && intent !== "repair") return;
+  fold.sizing++;
+  if (field(row, "task_scope") === "open_ended") fold.openEnded++;
+}
+
 function countPrompt(fold: Fold, ev: Timed, gated: ReadonlySet<string>, passed: boolean): void {
   const { row } = ev;
   const version = field(row, "classifier_version");
@@ -112,6 +122,7 @@ function countPrompt(fold: Fold, ev: Timed, gated: ReadonlySet<string>, passed: 
     fold.verifiedByRequest = true;
   if (intent === "pushback") fold.pushbacks++;
   if (intent === "repair") fold.repairs++;
+  countShape(fold, row, intent);
   if (passed && (intent === "direction" || intent === "pushback")) fold.refinements++;
 }
 
@@ -121,6 +132,9 @@ const emptyFold = (): Fold => ({
   unlabeled: 0,
   pushbacks: 0,
   repairs: 0,
+  contextDirection: 0,
+  sizing: 0,
+  openEnded: 0,
   refinements: 0,
   tool: undefined,
   edits: 0,
@@ -145,7 +159,7 @@ function countEdit(fold: Fold, ev: Timed): void {
 
 // One pass in time order, because a refinement depends on what came before it. Kept apart from
 // the signals so a signal that needs another count adds a field here and nothing else.
-function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
+export function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
   const fold = emptyFold();
   // Any earlier check counts, whether or not an edit came first, and a later failure does not undo it.
   let passed = false;

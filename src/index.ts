@@ -9,6 +9,8 @@ export type {
 export { labelSignals } from "./judgement.js";
 export type { ModelClass, ModelFit, TaskScope } from "./model-fit.js";
 export { modelClass, modelFit } from "./model-fit.js";
+export type { RepairAttribution, RepairReading } from "./repair-attribution.js";
+export { repairAttribution } from "./repair-attribution.js";
 export { buildLocalReport, REPORT_SCHEMA_VERSION } from "./report.js";
 export { GATED_SHIP_SEQUENCE } from "./ship-sequence.js";
 export type {
