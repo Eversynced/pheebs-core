@@ -91,8 +91,14 @@ describe("modelFit", () => {
     expect(fitOf(rows)).toMatchObject({ split: { fit: 1, under_powered: 1, over_provisioned: 0 } });
   });
 
-  it("needs no scope on a prompt that is not a task, a repair or unclassified", () => {
-    const rows = run("a", task("bounded"), task(undefined, "approval"), usage("claude-sonnet-5"));
+  it("needs no scope on a prompt that is not a task or a repair, unclassified included", () => {
+    const rows = run(
+      "a",
+      task("bounded"),
+      task(undefined, "approval"),
+      task(undefined, "unclassified"),
+      usage("claude-sonnet-5"),
+    );
     expect(fitOf(rows)).toMatchObject({ sessions: 1, split: { fit: 1 } });
   });
 

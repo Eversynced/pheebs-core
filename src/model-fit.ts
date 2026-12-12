@@ -64,9 +64,8 @@ interface SessionFit {
   offTable: boolean;
 }
 
-// A label with these intents is a claim about the work, so it needs a scope; the others (an
-// approval, a direction) are not about its size.
-const SCOPED_INTENTS = new Set(["task", "repair", "unclassified"]);
+// Only these intents are a claim about the work, so only they carry a scope and size it; the
+// others (an approval, a direction, an unclassified prompt) are not about its size.
 const SIZING_INTENTS = new Set(["task", "repair"]);
 
 function countPrompt(fold: SessionFit, row: Row, gated: ReadonlySet<string>): void {
@@ -78,10 +77,10 @@ function countPrompt(fold: SessionFit, row: Row, gated: ReadonlySet<string>): vo
     return;
   }
   fold.labeled++;
-  if (!SCOPED_INTENTS.has(intent)) return;
+  if (!SIZING_INTENTS.has(intent)) return;
   const scope = SCOPES.indexOf(field(row, "task_scope") as TaskScope);
   if (scope < 0) fold.sized = false;
-  else if (SIZING_INTENTS.has(intent)) fold.widest = Math.max(fold.widest ?? scope, scope);
+  else fold.widest = Math.max(fold.widest ?? scope, scope);
 }
 
 function countUsage(fold: SessionFit, row: Row): void {
