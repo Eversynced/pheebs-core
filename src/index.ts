@@ -1,3 +1,13 @@
+export type {
+  LabelSignalOptions,
+  LabelSignalReason,
+  LabelSignals,
+  PushbackRate,
+  RefinementToRepair,
+  Signal,
+  Unavailable,
+} from "./judgement.js";
+export { labelSignals } from "./judgement.js";
 export { buildLocalReport, REPORT_SCHEMA_VERSION } from "./report.js";
 export { GATED_SHIP_SEQUENCE } from "./ship-sequence.js";
 export type {
