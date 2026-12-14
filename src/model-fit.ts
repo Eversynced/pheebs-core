@@ -15,7 +15,7 @@ export type TaskScope = "mechanical" | "bounded" | "cross_cutting" | "open_ended
 
 // Same length and order: the class a piece of work is worth sits at its scope's rank, so a scope's
 // index is also the rank of the class it recommends.
-const CLASSES: readonly ModelClass[] = ["small", "medium", "large", "frontier"];
+export const CLASSES: readonly ModelClass[] = ["small", "medium", "large", "frontier"];
 const SCOPES: readonly TaskScope[] = ["mechanical", "bounded", "cross_cutting", "open_ended"];
 
 // A release is added as its own row beside the one it replaces, so it inherits that class.
@@ -29,6 +29,14 @@ const MODEL_CLASSES: ReadonlyMap<string, ModelClass> = new Map([
   ["claude-haiku-4-5", "small"],
   ["claude-haiku-5-5", "small"],
 ]);
+
+// The model a cheaper-class suggestion is priced as: the newest of each class.
+export const CANDIDATE_MODELS: Readonly<Record<ModelClass, string>> = {
+  small: "claude-haiku-5-5",
+  medium: "claude-sonnet-5-5",
+  large: "claude-opus-5-5",
+  frontier: "claude-fable-5-2",
+};
 
 /**
  * The class of a model id, or undefined for one the table does not list. The id is read the way the
@@ -62,7 +70,14 @@ export interface ModelFit extends Signal {
 
 export type Verdict = keyof ModelFit["split"];
 
-interface SessionFit {
+export interface TokenCounts {
+  input: number;
+  output: number;
+  cache_read: number;
+  cache_write: number;
+}
+
+export interface SessionFit {
   day: string;
   labeled: number;
   /** False once any prompt is unlabeled or lacks the scope its intent needs. */
@@ -71,6 +86,7 @@ interface SessionFit {
   ranks: number[];
   offTable: boolean;
   hasUsage: boolean;
+  tokens: Map<string, TokenCounts>;
 }
 
 const SIZING_INTENTS = new Set(["task", "repair"]);
@@ -90,10 +106,25 @@ function countPrompt(fold: SessionFit, row: Row, gated: ReadonlySet<string>): vo
   else fold.widest = Math.max(fold.widest ?? scope, scope);
 }
 
+const count = (row: Row, key: string): number => {
+  const n = Number(field(row, key));
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+};
+
+function addTokens(fold: SessionFit, model: string, row: Row): void {
+  const seen = fold.tokens.get(model) ?? { input: 0, output: 0, cache_read: 0, cache_write: 0 };
+  seen.input += count(row, "input_tokens");
+  seen.output += count(row, "output_tokens");
+  seen.cache_read += count(row, "cache_read_tokens");
+  seen.cache_write += count(row, "cache_write_tokens");
+  fold.tokens.set(model, seen);
+}
+
 function countUsage(fold: SessionFit, row: Row): void {
   const model = field(row, "model");
   if (!model?.trim()) return;
   fold.hasUsage = true;
+  addTokens(fold, model, row);
   const cls = modelClass(model);
   if (cls === undefined) fold.offTable = true;
   else fold.ranks.push(CLASSES.indexOf(cls));
@@ -101,7 +132,7 @@ function countUsage(fold: SessionFit, row: Row): void {
 
 // Dated by its first event of any kind, so usage the flusher writes after the session ended does
 // not move it into a later window.
-function foldSession(events: Timed[], gated: ReadonlySet<string>): SessionFit {
+export function foldFit(events: Timed[], gated: ReadonlySet<string>): SessionFit {
   const fold: SessionFit = {
     day: events[0].day,
     labeled: 0,
@@ -110,6 +141,7 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): SessionFit {
     ranks: [],
     offTable: false,
     hasUsage: false,
+    tokens: new Map(),
   };
   for (const { row } of events) {
     const event = field(row, "event");
@@ -136,7 +168,7 @@ export function sessionFit(
   events: Timed[],
   gated: ReadonlySet<string>,
 ): { verdict: Verdict | undefined; hasUsage: boolean } {
-  const fold = foldSession(events, gated);
+  const fold = foldFit(events, gated);
   return { verdict: fold.sized ? verdictOf(fold) : undefined, hasUsage: fold.hasUsage };
 }
 
@@ -160,7 +192,7 @@ export function modelFit(
 ): ModelFit | ModelFitUnavailable {
   const since = isoDay(new Date(options.today.getTime() - options.days * 86_400_000));
   const sessions = bySession(timedRows(rows))
-    .map((events) => foldSession(events, options.gatedClassifiers))
+    .map((events) => foldFit(events, options.gatedClassifiers))
     .filter((s) => s.day >= since);
   if (!sessions.some((s) => s.labeled > 0)) return { reason: "needs_classifier_gate" };
   if (!sessions.some((s) => s.hasUsage)) return { reason: "no_usage" };

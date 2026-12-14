@@ -1,5 +1,6 @@
-import { labelSignals } from "./judgement.js";
+import { type LabelSignalOptions, labelSignals } from "./judgement.js";
 import { modelFit } from "./model-fit.js";
+import { type PriceOptions, pricedFit } from "./priced.js";
 import { repairAttribution } from "./repair-attribution.js";
 import { repertoireSection } from "./repertoire.js";
 import type { JudgementSignals, LocalReport, ReportOptions, SignalName } from "./types.js";
@@ -25,13 +26,13 @@ export const REPORT_SCHEMA_VERSION = "2";
  */
 export function buildLocalReport(
   events: readonly unknown[],
-  { days, today, windows = false, gatedClassifiers = new Set() }: ReportOptions,
+  { days, today, windows = false, gatedClassifiers = new Set(), prices }: ReportOptions,
 ): LocalReport {
   const rows = [...events];
   const labelOptions = { days, today, gatedClassifiers };
   const judged: Record<Exclude<SignalName, "verification_coverage">, object> = {
     ...labelSignals(rows, labelOptions),
-    model_fit: modelFit(rows, labelOptions),
+    model_fit: withPrices(rows, modelFit(rows, labelOptions), labelOptions, prices),
     repair_attribution: repairAttribution(rows, labelOptions),
   };
   return {
@@ -45,6 +46,16 @@ export function buildLocalReport(
       }),
     },
   };
+}
+
+function withPrices(
+  rows: readonly unknown[],
+  fit: ReturnType<typeof modelFit>,
+  options: LabelSignalOptions,
+  prices: PriceOptions | undefined,
+) {
+  if (!prices || "reason" in fit) return fit;
+  return { ...fit, priced: pricedFit(rows, { ...options, prices }) };
 }
 
 function judgementSignals(results: Record<SignalName, object>): JudgementSignals {
