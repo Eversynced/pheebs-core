@@ -16,7 +16,12 @@ export type TaskScope = "mechanical" | "bounded" | "cross_cutting" | "open_ended
 // Same length and order: the class a piece of work is worth sits at its scope's rank, so a scope's
 // index is also the rank of the class it recommends.
 export const CLASSES: readonly ModelClass[] = ["small", "medium", "large", "frontier"];
-const SCOPES: readonly TaskScope[] = ["mechanical", "bounded", "cross_cutting", "open_ended"];
+export const SCOPES: readonly TaskScope[] = [
+  "mechanical",
+  "bounded",
+  "cross_cutting",
+  "open_ended",
+];
 
 // A release is added as its own row beside the one it replaces, so it inherits that class.
 const MODEL_CLASSES: ReadonlyMap<string, ModelClass> = new Map([

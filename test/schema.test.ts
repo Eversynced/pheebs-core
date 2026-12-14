@@ -186,6 +186,8 @@ describe("the local report schema", () => {
     });
     const priced = report.sections.judgement_signals.model_fit?.priced;
     expect(priced?.savings).toHaveLength(1);
+    expect(priced?.cache).toBeDefined();
+    expect(priced?.scope_distribution).toBeDefined();
     expect(conforms(report, schema)).toBe(true);
     const bad = JSON.parse(JSON.stringify(report));
     bad.sections.judgement_signals.model_fit.priced.effort_suggestions = 2;
