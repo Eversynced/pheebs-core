@@ -3,6 +3,7 @@ import type { ModelFit } from "./model-fit.js";
 import type { PricedFit, PriceOptions } from "./priced.js";
 import type { RepairAttribution } from "./repair-attribution.js";
 import type { Competency } from "./repertoire.js";
+import type { TokensSection } from "./tokens.js";
 
 export type { Competency, CompetencyState, PracticeState } from "./repertoire.js";
 
@@ -52,7 +53,11 @@ export interface JudgementSignals {
 export interface LocalReport {
   local: true;
   days: number;
-  sections: { repertoire: RepertoireSection; judgement_signals: JudgementSignals };
+  sections: {
+    repertoire: RepertoireSection;
+    judgement_signals: JudgementSignals;
+    tokens: TokensSection;
+  };
 }
 
 export interface ReportOptions {

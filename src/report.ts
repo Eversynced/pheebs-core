@@ -3,6 +3,7 @@ import { modelFit } from "./model-fit.js";
 import { type PriceOptions, pricedFit } from "./priced.js";
 import { repairAttribution } from "./repair-attribution.js";
 import { repertoireSection } from "./repertoire.js";
+import { tokensSection } from "./tokens.js";
 import type { JudgementSignals, LocalReport, ReportOptions, SignalName } from "./types.js";
 import { verificationCoverage } from "./verification.js";
 
@@ -44,6 +45,7 @@ export function buildLocalReport(
         verification_coverage: verificationCoverage(rows, days, today),
         ...judged,
       }),
+      tokens: tokensSection(rows, days, today),
     },
   };
 }

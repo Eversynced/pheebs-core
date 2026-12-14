@@ -197,6 +197,32 @@ describe("the local report schema", () => {
     expect(conforms(flat, schema)).toBe(false);
   });
 
+  it("accepts the tokens section, and rejects a share above 1 or an extra key", () => {
+    const usage = (id: string, day: string, fields = {}) => ({
+      timestamp: `${day}T08:00:00.000Z`,
+      event: "session_token_usage",
+      ai_tool: "claude_code",
+      session_id: id,
+      model: "claude-opus-5-5",
+      from_subagent: false,
+      input_tokens: 10,
+      output_tokens: 4,
+      ...fields,
+    });
+    const report = buildLocalReport(
+      [usage("a", "2026-10-12"), usage("b", "2026-10-13", { from_subagent: true })],
+      { days: 30, today: TODAY },
+    );
+    expect(report.sections.tokens).toMatchObject({ enabled: true, sessions: 2 });
+    expect(conforms(report, schema)).toBe(true);
+    const over = JSON.parse(JSON.stringify(report));
+    over.sections.tokens.subagent_share = 1.5;
+    expect(conforms(over, schema)).toBe(false);
+    const extra = JSON.parse(JSON.stringify(report));
+    extra.sections.tokens.by_model[0].cost = 1;
+    expect(conforms(extra, schema)).toBe(false);
+  });
+
   it("rejects a reason a signal cannot have and a signal on both sides", () => {
     const golden = read("fixtures", "local-report-golden.json");
     golden.sections.judgement_signals.unavailable.pushback_rate = "needs_backend";
