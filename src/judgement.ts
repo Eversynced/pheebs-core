@@ -98,7 +98,6 @@ interface Fold {
   lastPromptAt: number;
   lastPromptIntent: string | undefined;
   lastPromptUnlabeled: boolean;
-  /** Read only by wholesale accept: an interrupt says someone stopped the agent, not that they pushed back. */
   interrupts: number;
 }
 
@@ -200,9 +199,6 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
   return fold;
 }
 
-// A pushback, an interrupt, a repair, a check, or a request for one means someone looked; so does a
-// last word that came after the last edit and was not an approval. An unlabeled last word carries
-// no challenge, so it is read as quiet, which keeps the share an upper bound.
 const endsQuietly = (s: Fold): boolean =>
   s.lastPromptUnlabeled || s.lastPromptIntent === "approval" || s.lastPromptAt <= s.lastEditAt;
 
@@ -251,7 +247,6 @@ function signal(
 }
 
 function countedSignals(all: Fold[], labeled: Fold[]): LabelSignals {
-  // A session with no prompt has nothing to push back on.
   const sessions = all.filter((s) => s.labeled + s.unlabeled > 0);
   const pushback = signal(sessions, "share", pushbackShare);
   const refinement = signal(labeled, "ratio", refinementRatio);
