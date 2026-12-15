@@ -60,21 +60,16 @@ interface CacheCounts {
   complete: boolean;
 }
 
-function tallyCache(
-  t: Tally,
-  session: string,
-  row: Record<string, unknown>,
-  counts: Record<Count, number | undefined>,
-): void {
+function tallyCache(t: Tally, session: string, row: Record<string, unknown>): void {
   const seen = t.cache.get(session) ?? { input: 0, read: 0, write: 0, complete: true };
   t.cache.set(session, seen);
   if (!hasCacheCounts(row)) {
     seen.complete = false;
     return;
   }
-  seen.input += counts.input ?? 0;
-  seen.read += counts.cache_read ?? 0;
-  seen.write += counts.cache_write ?? 0;
+  seen.input += Number(field(row, "input_tokens"));
+  seen.read += Number(field(row, "cache_read_tokens"));
+  seen.write += Number(field(row, "cache_write_tokens"));
 }
 
 function cacheShare(cache: Tally["cache"]): number | undefined {
@@ -109,7 +104,7 @@ function tallyRow(
     t.output = add(t.output, counts.output);
     if (row.from_subagent === true) t.subagent = add(t.subagent, counts.output);
   }
-  tallyCache(t, session, row, counts);
+  tallyCache(t, session, row);
 }
 
 /** The model of a Claude Code usage row, or undefined for any other row or one with no model. */
@@ -143,7 +138,9 @@ function sectionOf(t: Tally): TokensSection {
  * session that crosses midnight lands on its last day. Only Claude Code rows count, because an
  * old log may hold another tool's usage, which counts cache tokens differently. The cache share
  * uses only sessions whose every row carries all three counts, so it can differ from a share
- * worked out from `by_model`.
+ * worked out from `by_model`. It equals the priced block's `hit_share` over the same Claude Code
+ * rows, but the two scope their rows differently: this one dates each row by its own day and keeps
+ * Claude Code only, the priced block dates a whole session by its first event and keeps every tool.
  */
 export function tokensSection(rows: readonly unknown[], days: number, today: Date): TokensSection {
   const since = isoDay(new Date(today.getTime() - days * 86_400_000));

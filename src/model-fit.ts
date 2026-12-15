@@ -117,7 +117,10 @@ const count = (row: Row, key: string): number => {
   return Number.isSafeInteger(n) && n > 0 ? n : 0;
 };
 
-const hasCount = (row: Row, key: string): boolean => /^[0-9]+$/.test(field(row, key) ?? "");
+const hasCount = (row: Row, key: string): boolean => {
+  const text = field(row, key) ?? "";
+  return /^[0-9]+$/.test(text) && Number.isSafeInteger(Number(text));
+};
 
 /** The one test for a usage row a cache share may count, so the priced block and the tokens section agree. */
 export const hasCacheCounts = (row: Row): boolean =>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLocalReport } from "../src/index.js";
+import { buildLocalReport, pricedFit } from "../src/index.js";
 
 const TODAY = new Date("2026-10-19T12:00:00.000Z");
 const options = { days: 30, today: TODAY };
@@ -146,6 +146,36 @@ describe("tokens section", () => {
     ]);
     if (!t.enabled) throw new Error("expected tokens");
     expect(t.cache_share).toBe(300 / 500);
+  });
+
+  it("reads the cache share the way the priced block reads hit_share, string counts and unsafe integers included", () => {
+    const rows = [
+      use("full", "2026-10-13", {
+        input_tokens: 100,
+        cache_read_tokens: 300,
+        cache_write_tokens: 100,
+      }),
+      use("text", "2026-10-13", {
+        input_tokens: "200",
+        cache_read_tokens: "300",
+        cache_write_tokens: "0",
+      }),
+      use("part", "2026-10-13", { input_tokens: 900, cache_read_tokens: undefined }),
+      use("huge", "2026-10-13", {
+        input_tokens: 5,
+        cache_read_tokens: "9".repeat(30),
+        cache_write_tokens: 1,
+      }),
+    ];
+    const t = tokensOf(rows);
+    if (!t.enabled) throw new Error("expected tokens");
+    const priced = pricedFit(rows, {
+      ...options,
+      gatedClassifiers: new Set(),
+      prices: { pricer: () => undefined, asOf: "2026-10-10" },
+    });
+    expect(t.cache_share).toBe(600 / 1000);
+    expect(priced.cache?.hit_share).toBe(t.cache_share);
   });
 
   it("skips a future-dated row and a model that is not a string", () => {
