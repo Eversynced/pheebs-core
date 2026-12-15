@@ -199,8 +199,11 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
   return fold;
 }
 
+const lastWordCarriesNoChallenge = (s: Fold): boolean =>
+  s.lastPromptUnlabeled || s.lastPromptIntent === "approval";
+
 const endsQuietly = (s: Fold): boolean =>
-  s.lastPromptUnlabeled || s.lastPromptIntent === "approval" || s.lastPromptAt <= s.lastEditAt;
+  lastWordCarriesNoChallenge(s) || s.lastPromptAt <= s.lastEditAt;
 
 const unchallenged = (s: Fold): boolean =>
   s.pushbacks === 0 &&
@@ -247,8 +250,8 @@ function signal(
 }
 
 function countedSignals(all: Fold[], labeled: Fold[]): LabelSignals {
-  const sessions = all.filter((s) => s.labeled + s.unlabeled > 0);
-  const pushback = signal(sessions, "share", pushbackShare);
+  const sessionsWithPrompt = all.filter((s) => s.labeled + s.unlabeled > 0);
+  const pushback = signal(sessionsWithPrompt, "share", pushbackShare);
   const refinement = signal(labeled, "ratio", refinementRatio);
   return {
     pushback_rate:
@@ -256,9 +259,9 @@ function countedSignals(all: Fold[], labeled: Fold[]): LabelSignals {
         ? {
             ...pushback,
             unit: "share",
-            sessions: sessions.length,
-            with_pushback: sessions.filter((s) => s.pushbacks > 0).length,
-            with_unlabeled: sessions.filter((s) => s.unlabeled > 0).length,
+            sessions: sessionsWithPrompt.length,
+            with_pushback: sessionsWithPrompt.filter((s) => s.pushbacks > 0).length,
+            with_unlabeled: sessionsWithPrompt.filter((s) => s.unlabeled > 0).length,
           }
         : pushback,
     refinement_to_repair:
