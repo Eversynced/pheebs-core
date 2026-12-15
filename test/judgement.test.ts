@@ -49,7 +49,7 @@ describe("labelSignals", () => {
     });
   });
 
-  it("leaves a session with no gated label out of both signals, so it is not read as a no", () => {
+  it("pushback_rate leaves a session with no gated label out, so it is not read as a no", () => {
     const rows = [
       ...cc("a", unlabeled),
       ...cc("b", unlabeled),
