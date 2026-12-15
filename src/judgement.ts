@@ -101,7 +101,6 @@ export interface Fold {
   lastPromptAt: number;
   lastPromptIntent: string | undefined;
   lastPromptUnlabeled: boolean;
-  /** Read only by wholesale accept: an interrupt says someone stopped the agent, not that they pushed back. */
   interrupts: number;
 }
 
@@ -129,16 +128,20 @@ function countShape(fold: Fold, row: Row, intent: string): void {
   if (field(row, "task_scope") === "open_ended") fold.openEnded++;
 }
 
+// A version with no intent carries no label. "unclassified" is a class the classifier returns on
+// purpose, so it is a labeled prompt.
+export function isLabeled(row: Row, gated: ReadonlySet<string>): boolean {
+  const version = field(row, "classifier_version");
+  return !!version && gated.has(version) && !!field(row, "prompt_intent");
+}
+
 function countPrompt(fold: Fold, ev: Timed, gated: ReadonlySet<string>, passed: boolean): void {
   const { row } = ev;
-  const version = field(row, "classifier_version");
   const intent = field(row, "prompt_intent");
   fold.lastPromptAt = ev.at;
   fold.lastPromptIntent = intent;
   fold.lastPromptUnlabeled = false;
-  // A version with no intent carries no label. "unclassified" is a class the classifier returns on
-  // purpose, so it is a labeled prompt.
-  if (!version || !gated.has(version) || !intent) {
+  if (!isLabeled(row, gated) || !intent) {
     fold.unlabeled++;
     fold.lastPromptUnlabeled = true;
     return;
@@ -214,11 +217,11 @@ export function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
   return fold;
 }
 
-// A pushback, an interrupt, a repair, a check, or a request for one means someone looked; so does a
-// last word that came after the last edit and was not an approval. An unlabeled last word carries
-// no challenge, so it is read as quiet, which keeps the share an upper bound.
+const lastWordCarriesNoChallenge = (s: Fold): boolean =>
+  s.lastPromptUnlabeled || s.lastPromptIntent === "approval";
+
 const endsQuietly = (s: Fold): boolean =>
-  s.lastPromptUnlabeled || s.lastPromptIntent === "approval" || s.lastPromptAt <= s.lastEditAt;
+  lastWordCarriesNoChallenge(s) || s.lastPromptAt <= s.lastEditAt;
 
 const unchallenged = (s: Fold): boolean =>
   s.pushbacks === 0 &&
@@ -277,9 +280,8 @@ export function timedRows(rows: readonly unknown[]): Timed[] {
 }
 
 function countedSignals(all: Fold[], labeled: Fold[]): LabelSignals {
-  // A session with no prompt has nothing to push back on.
-  const sessions = all.filter((s) => s.labeled + s.unlabeled > 0);
-  const pushback = signal(sessions, "share", pushbackShare);
+  const sessionsWithPrompt = all.filter((s) => s.labeled + s.unlabeled > 0);
+  const pushback = signal(sessionsWithPrompt, "share", pushbackShare);
   const refinement = signal(labeled, "ratio", refinementRatio);
   return {
     pushback_rate:
@@ -287,9 +289,9 @@ function countedSignals(all: Fold[], labeled: Fold[]): LabelSignals {
         ? {
             ...pushback,
             unit: "share",
-            sessions: sessions.length,
-            with_pushback: sessions.filter((s) => s.pushbacks > 0).length,
-            with_unlabeled: sessions.filter((s) => s.unlabeled > 0).length,
+            sessions: sessionsWithPrompt.length,
+            with_pushback: sessionsWithPrompt.filter((s) => s.pushbacks > 0).length,
+            with_unlabeled: sessionsWithPrompt.filter((s) => s.unlabeled > 0).length,
           }
         : pushback,
     refinement_to_repair:

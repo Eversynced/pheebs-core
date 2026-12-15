@@ -52,9 +52,7 @@ describe("verificationCoverage", () => {
         "prompt_submitted",
         { ...askLabeled[1], classifier_version: "v2" },
       ]),
-      // No label at all: a request needs a version and an intent.
       ...session("d", "2026-10-13", edit, ["prompt_submitted", { requests_verification: true }]),
-      // A request before any edit checked nothing the AI wrote.
       ...session("e", "2026-10-13", askLabeled, edit),
     ];
     expect(verificationCoverage(rows, 30, TODAY, GATED)).toEqual({ value: 0.4, unit: "share" });
