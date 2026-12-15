@@ -30,20 +30,28 @@ export interface Unavailable {
 
 /**
  * Lines, not sessions, are the weight: a session that changed a lot says more about review
- * attention than one that changed a line. `sessions` is the population and `unchallenged` the part
- * of it that shipped unchecked, so a reader can see the share's denominator.
+ * attention than one that changed a line. `sessions` is the population, `unchallenged` the part of
+ * it that shipped unchecked, and `with_unlabeled` the part with at least one prompt that carries no
+ * gated label. An unlabeled prompt is never counted as a challenge or a check, so the share can only
+ * read high: it is an upper bound.
  */
 export interface WholesaleAccept extends Signal {
   unit: "share";
   sessions: number;
   unchallenged: number;
+  with_unlabeled: number;
 }
 
-/** `sessions` is the decided population and `with_pushback` the part of it with a pushback. */
+/**
+ * `sessions` is every session with a prompt, `with_pushback` the part of it with a gated pushback,
+ * and `with_unlabeled` the part with at least one prompt that carries no gated label. An unlabeled
+ * prompt counts as no pushback, so the rate can only read low, by at most `with_unlabeled` sessions.
+ */
 export interface PushbackRate extends Signal {
   unit: "share";
   sessions: number;
   with_pushback: number;
+  with_unlabeled: number;
 }
 
 export interface RefinementToRepair extends Signal {
@@ -72,8 +80,6 @@ export interface LabelSignalOptions {
 
 interface Fold {
   day: string;
-  // Kept apart because one unlabeled prompt takes a session out of the pushback share, unless a
-  // gated pushback already decides it.
   labeled: number;
   unlabeled: number;
   pushbacks: number;
@@ -91,6 +97,9 @@ interface Fold {
   lastEditAt: number;
   lastPromptAt: number;
   lastPromptIntent: string | undefined;
+  lastPromptUnlabeled: boolean;
+  /** Read only by wholesale accept: an interrupt says someone stopped the agent, not that they pushed back. */
+  interrupts: number;
 }
 
 const isVerify = (row: Row): boolean =>
@@ -116,10 +125,12 @@ function countPrompt(fold: Fold, ev: Timed, gated: ReadonlySet<string>, passed: 
   const intent = field(row, "prompt_intent");
   fold.lastPromptAt = ev.at;
   fold.lastPromptIntent = intent;
+  fold.lastPromptUnlabeled = false;
   // A version with no intent carries no label. "unclassified" is a class the classifier returns on
   // purpose, so it is a labeled prompt.
   if (!version || !gated.has(version) || !intent) {
     fold.unlabeled++;
+    fold.lastPromptUnlabeled = true;
     return;
   }
   fold.labeled++;
@@ -146,6 +157,8 @@ const emptyFold = (): Fold => ({
   lastEditAt: Number.NEGATIVE_INFINITY,
   lastPromptAt: Number.NEGATIVE_INFINITY,
   lastPromptIntent: undefined,
+  lastPromptUnlabeled: false,
+  interrupts: 0,
 });
 
 const isInterrupt = (row: Row): boolean =>
@@ -154,7 +167,7 @@ const isInterrupt = (row: Row): boolean =>
 function countAny(fold: Fold, row: Row): void {
   const tool = field(row, "ai_tool");
   if (tool !== undefined && (fold.tool === undefined || tool < fold.tool)) fold.tool = tool;
-  if (isInterrupt(row)) fold.pushbacks++;
+  if (isInterrupt(row)) fold.interrupts++;
 }
 
 function countEdit(fold: Fold, ev: Timed): void {
@@ -187,27 +200,22 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
   return fold;
 }
 
-// A pushback, a repair, a check, or a request for one means someone looked; so does a last word
-// that came after the last edit and was not an approval.
+// A pushback, an interrupt, a repair, a check, or a request for one means someone looked; so does a
+// last word that came after the last edit and was not an approval. An unlabeled last word carries
+// no challenge, so it is read as quiet, which keeps the share an upper bound.
 const endsQuietly = (s: Fold): boolean =>
-  s.lastPromptIntent === "approval" || s.lastPromptAt <= s.lastEditAt;
+  s.lastPromptUnlabeled || s.lastPromptIntent === "approval" || s.lastPromptAt <= s.lastEditAt;
 
 const unchallenged = (s: Fold): boolean =>
-  s.labeled > 0 &&
-  s.unlabeled === 0 &&
   s.pushbacks === 0 &&
+  s.interrupts === 0 &&
   s.repairs === 0 &&
   !s.verifiedByTool &&
   !s.verifiedByRequest &&
   endsQuietly(s);
 
-const decided = (of: Fold[]): Fold[] =>
-  of.filter((s) => s.pushbacks > 0 || (s.labeled > 0 && s.unlabeled === 0));
-
-const pushbackShare = (of: Fold[]): number | undefined => {
-  const all = decided(of);
-  return all.length ? all.filter((s) => s.pushbacks > 0).length / all.length : undefined;
-};
+const pushbackShare = (of: Fold[]): number | undefined =>
+  of.length ? of.filter((s) => s.pushbacks > 0).length / of.length : undefined;
 
 const sum = (of: Fold[], key: "repairs" | "refinements"): number =>
   of.reduce((n, s) => n + s[key], 0);
@@ -254,18 +262,20 @@ export function timedRows(rows: readonly unknown[]): Timed[] {
   return timed;
 }
 
-function countedSignals(sessions: Fold[], labeled: Fold[]): LabelSignals {
+function countedSignals(all: Fold[], labeled: Fold[]): LabelSignals {
+  // A session with no prompt has nothing to push back on.
+  const sessions = all.filter((s) => s.labeled + s.unlabeled > 0);
   const pushback = signal(sessions, "share", pushbackShare);
   const refinement = signal(labeled, "ratio", refinementRatio);
-  const population = decided(sessions);
   return {
     pushback_rate:
       "value" in pushback
         ? {
             ...pushback,
             unit: "share",
-            sessions: population.length,
-            with_pushback: population.filter((s) => s.pushbacks > 0).length,
+            sessions: sessions.length,
+            with_pushback: sessions.filter((s) => s.pushbacks > 0).length,
+            with_unlabeled: sessions.filter((s) => s.unlabeled > 0).length,
           }
         : pushback,
     refinement_to_repair:
@@ -277,18 +287,22 @@ function countedSignals(sessions: Fold[], labeled: Fold[]): LabelSignals {
             refinements: sum(labeled, "refinements"),
           }
         : refinement,
-    wholesale_accept: wholesaleAccept(sessions),
+    wholesale_accept: wholesaleAccept(all),
   };
 }
 
 /**
- * The share of decided sessions with a pushback, and refinements per repair, both from
- * prompt labels under the caller's gated classifier versions.
+ * The three judgement signals over the sessions that ended in the window: the share with a
+ * pushback and refinements per repair, from prompt labels under the caller's gated classifier
+ * versions, and the share of changed lines that shipped unchallenged, from labels, checks,
+ * interrupts and line counts.
  *
- * A prompt with no gated label might have been a pushback, so a session holding one is decided only
- * by a gated pushback, and is otherwise left out of the share rather than counted as clean. The
- * ratio sums over every session with a label, since a refinement or repair that was labeled is a
- * fact whatever the session's other prompts were. An empty denominator is a reason, never a zero.
+ * A prompt with no gated label carries no signal: it is never a pushback, a repair, a check or a
+ * challenge. Every session is therefore in its denominator, so the pushback rate can only read low
+ * and wholesale accept can only read high, and each reports `with_unlabeled`, the sessions that
+ * could hold the missing part. The ratio sums over every session with a label, since a refinement
+ * or repair that was labeled is a fact whatever the session's other prompts were. An empty
+ * denominator is a reason, never a zero.
  */
 export function labelSignals(rows: readonly unknown[], options: LabelSignalOptions): LabelSignals {
   const since = isoDay(new Date(options.today.getTime() - options.days * 86_400_000));
@@ -296,10 +310,10 @@ export function labelSignals(rows: readonly unknown[], options: LabelSignalOptio
   const timed = timedRows(rows);
 
   // A session belongs to the day it ended on, and it is read whole, even where it began earlier.
-  const sessions = bySession(timed)
+  const inWindow = bySession(timed)
     .map((events) => foldSession(events, options.gatedClassifiers))
     .filter((s) => s.day >= since);
-  const labeled = sessions.filter((s) => s.labeled > 0);
+  const labeled = inWindow.filter((s) => s.labeled > 0);
   if (labeled.length === 0) {
     return {
       pushback_rate: { reason: "needs_classifier_gate" },
@@ -307,7 +321,7 @@ export function labelSignals(rows: readonly unknown[], options: LabelSignalOptio
       wholesale_accept: { reason: "needs_classifier_gate" },
     };
   }
-  return countedSignals(sessions, labeled);
+  return countedSignals(inWindow, labeled);
 }
 
 function wholesaleAccept(sessions: Fold[]): WholesaleAccept | Unavailable {
@@ -319,5 +333,6 @@ function wholesaleAccept(sessions: Fold[]): WholesaleAccept | Unavailable {
     unit: "share",
     sessions: accepted.length,
     unchallenged: accepted.filter(unchallenged).length,
+    with_unlabeled: accepted.filter((s) => s.unlabeled > 0).length,
   };
 }
