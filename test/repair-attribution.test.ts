@@ -28,7 +28,7 @@ const usage = (model: string): Step => [
   { model, input_tokens: 10, output_tokens: 5, usage_source: "transcript" },
 ];
 
-const unlabeled: Step = prompt("task", "bounded", "cb-other");
+const ungatedPrompt: Step = prompt("task", "bounded", "cb-other");
 
 const attr = (rows: unknown[]) => repairAttribution(rows, options);
 
@@ -146,7 +146,7 @@ describe("repairAttribution", () => {
       ...run(
         "maybe",
         ...many(2, prompt("repair", "bounded")),
-        ...many(18, unlabeled),
+        ...many(18, ungatedPrompt),
         usage("claude-sonnet-5-5"),
       ),
     ];
@@ -155,18 +155,18 @@ describe("repairAttribution", () => {
 
   it("counts in with_unlabeled only the left-out sessions that would cross the bar if their unlabeled prompts were repairs", () => {
     const rows = [
-      ...run("sure", ...heavy("claude-sonnet-5-5"), unlabeled),
+      ...run("sure", ...heavy("claude-sonnet-5-5"), ungatedPrompt),
       ...run(
         "maybe",
         prompt("repair", "bounded"),
-        unlabeled,
+        ungatedPrompt,
         ...many(6, prompt("task", "bounded")),
         usage("claude-sonnet-5-5"),
       ),
       ...run(
         "no",
         prompt("repair", "bounded"),
-        unlabeled,
+        ungatedPrompt,
         ...many(7, prompt("task", "bounded")),
         usage("claude-sonnet-5-5"),
       ),
