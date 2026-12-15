@@ -119,7 +119,7 @@ describe("tokens section", () => {
     expect(t.sessions).toBe(1);
   });
 
-  it("leaves the cache share out when a row misses one of its three counts, or all are 0", () => {
+  it("leaves the cache share out when a session misses one of its three counts, or all are 0", () => {
     const partial = tokensOf([use("a", "2026-10-13", { input_tokens: undefined })]);
     if (!partial.enabled) throw new Error("expected tokens");
     expect(partial.cache_share).toBeUndefined();
@@ -128,6 +128,24 @@ describe("tokens section", () => {
     ]);
     if (!zero.enabled) throw new Error("expected tokens");
     expect(zero.cache_share).toBeUndefined();
+  });
+
+  it("leaves a whole session out of the cache share when any of its rows misses a count, as the priced block does", () => {
+    const t = tokensOf([
+      use("full", "2026-10-13", {
+        input_tokens: 100,
+        cache_read_tokens: 300,
+        cache_write_tokens: 100,
+      }),
+      use("part", "2026-10-13", {
+        input_tokens: 100,
+        cache_read_tokens: 700,
+        cache_write_tokens: 100,
+      }),
+      use("part", "2026-10-14", { input_tokens: 900, cache_read_tokens: undefined }),
+    ]);
+    if (!t.enabled) throw new Error("expected tokens");
+    expect(t.cache_share).toBe(300 / 500);
   });
 
   it("skips a future-dated row and a model that is not a string", () => {

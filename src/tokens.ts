@@ -49,20 +49,50 @@ interface Tally {
   sessions: Set<string>;
   output?: number;
   subagent?: number;
-  cache: { input: number; read: number; write: number; seen: boolean };
+  cache: Map<string, CacheCounts>;
 }
 
-// A share built from a row missing one of its three counts would read the missing one as 0.
-function tallyCache(cache: Tally["cache"], counts: Record<Count, number | undefined>): void {
+interface CacheCounts {
+  input: number;
+  read: number;
+  write: number;
+  /** False once a row of the session misses one of its three counts. */
+  complete: boolean;
+}
+
+// A share built from a count that is missing would read it as 0, so one row without all three takes
+// its whole session out, the same rule the priced block applies.
+function tallyCache(t: Tally, session: string, counts: Record<Count, number | undefined>): void {
+  const seen = t.cache.get(session) ?? { input: 0, read: 0, write: 0, complete: true };
+  t.cache.set(session, seen);
   const { input, cache_read: read, cache_write: write } = counts;
-  if (input === undefined || read === undefined || write === undefined) return;
-  cache.seen = true;
-  cache.input += input;
-  cache.read += read;
-  cache.write += write;
+  if (input === undefined || read === undefined || write === undefined) {
+    seen.complete = false;
+    return;
+  }
+  seen.input += input;
+  seen.read += read;
+  seen.write += write;
 }
 
-function tallyRow(t: Tally, row: Record<string, unknown>, day: string, model: string): void {
+function cacheShare(cache: Tally["cache"]): number | undefined {
+  let reads = 0;
+  let prompted = 0;
+  for (const s of cache.values()) {
+    if (!s.complete) continue;
+    reads += s.read;
+    prompted += s.input + s.read + s.write;
+  }
+  return prompted > 0 ? reads / prompted : undefined;
+}
+
+function tallyRow(
+  t: Tally,
+  row: Record<string, unknown>,
+  day: string,
+  model: string,
+  session: string,
+): void {
   const id = canonicalModel(model) ?? model;
   const entry: ModelTokens = t.models.get(id) ?? { model: id };
   t.models.set(id, entry);
@@ -77,7 +107,7 @@ function tallyRow(t: Tally, row: Record<string, unknown>, day: string, model: st
     t.output = add(t.output, counts.output);
     if (row.from_subagent === true) t.subagent = add(t.subagent, counts.output);
   }
-  tallyCache(t.cache, counts);
+  tallyCache(t, session, counts);
 }
 
 /** The model of a Claude Code usage row, or undefined for any other row or one with no model. */
@@ -99,8 +129,8 @@ function sectionOf(t: Tally): TokensSection {
       .map(([day, output]) => ({ day, output })),
   };
   if (t.output) section.subagent_share = (t.subagent ?? 0) / t.output;
-  const read = t.cache.input + t.cache.read + t.cache.write;
-  if (t.cache.seen && read > 0) section.cache_share = t.cache.read / read;
+  const share = cacheShare(t.cache);
+  if (share !== undefined) section.cache_share = share;
   return section;
 }
 
@@ -110,8 +140,8 @@ function sectionOf(t: Tally): TokensSection {
  * so rows are summed. A row's day is its event time, which is when the transcript was read, so a
  * session that crosses midnight lands on its last day. Only Claude Code rows count, because an
  * old log may hold another tool's usage, which counts cache tokens differently. The cache share
- * uses only rows that carry all three counts, so it can differ from a share worked out from
- * `by_model`.
+ * uses only sessions whose every row carries all three counts, so it can differ from a share
+ * worked out from `by_model`.
  */
 export function tokensSection(rows: readonly unknown[], days: number, today: Date): TokensSection {
   const since = isoDay(new Date(today.getTime() - days * 86_400_000));
@@ -120,13 +150,14 @@ export function tokensSection(rows: readonly unknown[], days: number, today: Dat
     models: new Map(),
     perDay: new Map(),
     sessions: new Set(),
-    cache: { input: 0, read: 0, write: 0, seen: false },
+    cache: new Map(),
   };
   for (const { row, day } of timedRows(rows)) {
     const model = usageModel(row);
     if (!model || day < since || day > until) continue;
-    t.sessions.add(field(row, "session_id") as string);
-    tallyRow(t, row, day, model);
+    const session = field(row, "session_id") as string;
+    t.sessions.add(session);
+    tallyRow(t, row, day, model, session);
   }
   return t.sessions.size === 0 ? { enabled: false, reason: "no_usage" } : sectionOf(t);
 }
