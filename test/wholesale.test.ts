@@ -122,6 +122,19 @@ describe("wholesale_accept", () => {
     });
   });
 
+  it("leaves a session with prompts but no gated label out, so it is not read as unchallenged, and keeps a silent one in", () => {
+    const rows = [
+      ...Array.from({ length: 9 }, (_, i) => cc(`u${i}`, unlabeled, edit(10))).flat(),
+      ...cc("checked", prompt("task"), edit(10), testPass, prompt("approval")),
+    ];
+    expect(wholesale(rows)).toMatchObject({ value: 0, sessions: 1, unchallenged: 0 });
+    expect(wholesale([...rows, ...cc("silent", edit(10))])).toMatchObject({
+      value: 0.5,
+      sessions: 2,
+      unchallenged: 1,
+    });
+  });
+
   it("leaves a session with no counted line out of the value and the counts alike", () => {
     const rows = [
       ...cc("a", prompt("task"), edit(10), prompt("approval")),
