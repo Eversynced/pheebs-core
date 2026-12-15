@@ -1,4 +1,5 @@
 import { timedRows } from "./judgement.js";
+import { hasCacheCounts } from "./model-fit.js";
 import { canonicalModel, field, isoDay } from "./repertoire.js";
 
 export interface ModelTokens {
@@ -59,17 +60,21 @@ interface CacheCounts {
   complete: boolean;
 }
 
-function tallyCache(t: Tally, session: string, counts: Record<Count, number | undefined>): void {
+function tallyCache(
+  t: Tally,
+  session: string,
+  row: Record<string, unknown>,
+  counts: Record<Count, number | undefined>,
+): void {
   const seen = t.cache.get(session) ?? { input: 0, read: 0, write: 0, complete: true };
   t.cache.set(session, seen);
-  const { input, cache_read: read, cache_write: write } = counts;
-  if (input === undefined || read === undefined || write === undefined) {
+  if (!hasCacheCounts(row)) {
     seen.complete = false;
     return;
   }
-  seen.input += input;
-  seen.read += read;
-  seen.write += write;
+  seen.input += counts.input ?? 0;
+  seen.read += counts.cache_read ?? 0;
+  seen.write += counts.cache_write ?? 0;
 }
 
 function cacheShare(cache: Tally["cache"]): number | undefined {
@@ -104,7 +109,7 @@ function tallyRow(
     t.output = add(t.output, counts.output);
     if (row.from_subagent === true) t.subagent = add(t.subagent, counts.output);
   }
-  tallyCache(t, session, counts);
+  tallyCache(t, session, row, counts);
 }
 
 /** The model of a Claude Code usage row, or undefined for any other row or one with no model. */

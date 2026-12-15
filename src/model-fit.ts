@@ -119,11 +119,12 @@ const count = (row: Row, key: string): number => {
 
 const hasCount = (row: Row, key: string): boolean => /^[0-9]+$/.test(field(row, key) ?? "");
 
+/** The one test for a usage row a cache share may count, so the priced block and the tokens section agree. */
+export const hasCacheCounts = (row: Row): boolean =>
+  ["input_tokens", "cache_read_tokens", "cache_write_tokens"].every((k) => hasCount(row, k));
+
 function addTokens(fold: SessionFit, model: string, row: Row): void {
-  const complete = ["input_tokens", "cache_read_tokens", "cache_write_tokens"].every((k) =>
-    hasCount(row, k),
-  );
-  if (!complete) fold.countsComplete = false;
+  if (!hasCacheCounts(row)) fold.countsComplete = false;
   const seen = fold.tokens.get(model) ?? { input: 0, output: 0, cache_read: 0, cache_write: 0 };
   seen.input += count(row, "input_tokens");
   seen.output += count(row, "output_tokens");
