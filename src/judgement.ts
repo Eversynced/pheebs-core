@@ -200,7 +200,6 @@ export function labelSignals(rows: readonly unknown[], options: LabelSignalOptio
     .map((events) => foldSession(events, options.gatedClassifiers))
     .filter((s) => s.day >= since);
   const labeled = inWindow.filter((s) => s.labeled > 0);
-  // A session with no prompt has nothing to push back on.
   const sessions = inWindow.filter((s) => s.labeled + s.unlabeled > 0);
   if (labeled.length === 0) {
     return {
