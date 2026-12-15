@@ -217,6 +217,7 @@ export function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
   return fold;
 }
 
+// An unlabeled last word might have been a pushback, but reading it as quiet keeps the share an upper bound.
 const lastWordCarriesNoChallenge = (s: Fold): boolean =>
   s.lastPromptUnlabeled || s.lastPromptIntent === "approval";
 
