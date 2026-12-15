@@ -27,11 +27,16 @@ export interface Unavailable {
   reason: LabelSignalReason;
 }
 
-/** `sessions` is the decided population and `with_pushback` the part of it with a pushback. */
+/**
+ * `sessions` is every session with a prompt, `with_pushback` the part of it with a gated pushback,
+ * and `with_unlabeled` the part with at least one prompt that carries no gated label. An unlabeled
+ * prompt counts as no pushback, so the rate can only read low, by at most `with_unlabeled` sessions.
+ */
 export interface PushbackRate extends Signal {
   unit: "share";
   sessions: number;
   with_pushback: number;
+  with_unlabeled: number;
 }
 
 export interface RefinementToRepair extends Signal {
@@ -59,8 +64,6 @@ export interface LabelSignalOptions {
 
 interface Fold {
   day: string;
-  // Kept apart because one unlabeled prompt takes a session out of the pushback share, unless a
-  // gated pushback already decides it.
   labeled: number;
   unlabeled: number;
   pushbacks: number;
@@ -115,13 +118,8 @@ function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
   return fold;
 }
 
-const decided = (of: Fold[]): Fold[] =>
-  of.filter((s) => s.pushbacks > 0 || (s.labeled > 0 && s.unlabeled === 0));
-
-const pushbackShare = (of: Fold[]): number | undefined => {
-  const all = decided(of);
-  return all.length ? all.filter((s) => s.pushbacks > 0).length / all.length : undefined;
-};
+const pushbackShare = (of: Fold[]): number | undefined =>
+  of.length ? of.filter((s) => s.pushbacks > 0).length / of.length : undefined;
 
 const sum = (of: Fold[], key: "repairs" | "refinements"): number =>
   of.reduce((n, s) => n + s[key], 0);
@@ -153,15 +151,15 @@ function signal(
 function countedSignals(sessions: Fold[], labeled: Fold[]): LabelSignals {
   const pushback = signal(sessions, "share", pushbackShare);
   const refinement = signal(labeled, "ratio", refinementRatio);
-  const population = decided(sessions);
   return {
     pushback_rate:
       "value" in pushback
         ? {
             ...pushback,
             unit: "share",
-            sessions: population.length,
-            with_pushback: population.filter((s) => s.pushbacks > 0).length,
+            sessions: sessions.length,
+            with_pushback: sessions.filter((s) => s.pushbacks > 0).length,
+            with_unlabeled: sessions.filter((s) => s.unlabeled > 0).length,
           }
         : pushback,
     refinement_to_repair:
@@ -177,13 +175,14 @@ function countedSignals(sessions: Fold[], labeled: Fold[]): LabelSignals {
 }
 
 /**
- * The share of decided sessions with a pushback, and refinements per repair, both from
- * prompt labels under the caller's gated classifier versions.
+ * The share of sessions with a pushback, and refinements per repair, both from prompt labels under
+ * the caller's gated classifier versions.
  *
- * A prompt with no gated label might have been a pushback, so a session holding one is decided only
- * by a gated pushback, and is otherwise left out of the share rather than counted as clean. The
- * ratio sums over every session with a label, since a refinement or repair that was labeled is a
- * fact whatever the session's other prompts were. An empty denominator is a reason, never a zero.
+ * A prompt with no gated label carries no signal: it is not a pushback. Every session with a prompt
+ * is in the share, so the value is a lower bound, and `with_unlabeled` says how many sessions could
+ * hold the missing part. The ratio sums over every session with a label, since a refinement or
+ * repair that was labeled is a fact whatever the session's other prompts were. An empty denominator
+ * is a reason, never a zero.
  */
 export function labelSignals(rows: readonly unknown[], options: LabelSignalOptions): LabelSignals {
   const since = isoDay(new Date(options.today.getTime() - options.days * 86_400_000));
@@ -197,10 +196,12 @@ export function labelSignals(rows: readonly unknown[], options: LabelSignalOptio
   }
 
   // A session belongs to the day it ended on, and it is read whole, even where it began earlier.
-  const sessions = bySession(timed)
+  const inWindow = bySession(timed)
     .map((events) => foldSession(events, options.gatedClassifiers))
     .filter((s) => s.day >= since);
-  const labeled = sessions.filter((s) => s.labeled > 0);
+  const labeled = inWindow.filter((s) => s.labeled > 0);
+  // A session with no prompt has nothing to push back on.
+  const sessions = inWindow.filter((s) => s.labeled + s.unlabeled > 0);
   if (labeled.length === 0) {
     return {
       pushback_rate: { reason: "needs_classifier_gate" },
