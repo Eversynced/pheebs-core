@@ -260,19 +260,32 @@ describe("pricedFit cache", () => {
       ...cached("b", { input_tokens: 900, cache_read_tokens: 100, cache_write_tokens: 0 }),
     ];
     const { cache } = priced(rows);
-    expect(cache?.hit_share).toBe(400 / 1400);
-    expect(cache?.unreused_write_share).toBe((400 - 400) / 400);
+    expect(cache?.hit_share).toBe(400 / 1800);
+    expect(cache).not.toHaveProperty("unreused_write_share");
   });
 
-  it("measures unreused writes against the reads, and never below zero", () => {
-    const rows = cached("a", { input_tokens: 1, cache_read_tokens: 100, cache_write_tokens: 400 });
-    expect(priced(rows).cache?.unreused_write_share).toBe(0.75);
-    const reused = cached("a", {
-      input_tokens: 1,
-      cache_read_tokens: 900,
-      cache_write_tokens: 400,
+  it("reads the hit share over input, reads and writes, since input leaves out the cache writes", () => {
+    const rows = cached("a", {
+      input_tokens: 200,
+      cache_read_tokens: 50_000,
+      cache_write_tokens: 500_000,
     });
-    expect(priced(reused).cache?.unreused_write_share).toBe(0);
+    expect(priced(rows).cache?.hit_share).toBe(50_000 / 550_200);
+  });
+
+  it("leaves a session with no cache read or write count out of every cache share, and the cache out when none is left", () => {
+    const full = cached("a", {
+      input_tokens: 100,
+      cache_read_tokens: 300,
+      cache_write_tokens: 100,
+    });
+    const noRead = cached("b", { input_tokens: 900, cache_read_tokens: undefined });
+    const noWrite = cached("c", { input_tokens: 900, cache_write_tokens: undefined });
+    const bad = cached("d", { input_tokens: 900, cache_read_tokens: -5 });
+    expect(priced([...full, ...noRead, ...noWrite, ...bad]).cache?.hit_share).toBe(300 / 500);
+    expect(priced([...noRead, ...noWrite, ...bad]).cache).toBeUndefined();
+    // The cost share leaves the same sessions out, so a session with no cache fields cannot dilute it.
+    expect(priced([...full, ...noRead]).cache).toEqual(priced(full).cache);
   });
 
   it("states each share as a fraction of its own whole", () => {
@@ -284,8 +297,7 @@ describe("pricedFit cache", () => {
       cache_write_tokens: 500_000,
     });
     expect(priced(mixed).cache).toEqual({
-      hit_share: 0.5,
-      unreused_write_share: 0,
+      hit_share: 0.4,
       share_of_cost: (0.3 + 1.875) / (3 + 0.3 + 1.875),
     });
     const reads = cached("b", {
@@ -294,7 +306,7 @@ describe("pricedFit cache", () => {
       cache_read_tokens: 10,
       cache_write_tokens: 40,
     });
-    expect(priced(reads).cache).toMatchObject({ hit_share: 1, unreused_write_share: 0.75 });
+    expect(priced(reads).cache).toMatchObject({ hit_share: 0.2 });
   });
 
   it("takes the cost share over sessions that could be priced, and omits what has no denominator", () => {

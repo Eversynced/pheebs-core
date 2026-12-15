@@ -52,7 +52,12 @@ export interface PricedFit {
   savings: { model: string; usd: number; sessions: number }[];
   /** Sessions with a cheaper model that would have been enough, where the pricer could not price what ran or any candidate. */
   unpriced: number;
-  cache?: { hit_share?: number; unreused_write_share?: number; share_of_cost?: number };
+  /**
+   * Over the sessions whose usage rows all carry a cache read and write count; one without is left
+   * out, since a missing count would read as no cache use. `hit_share` is reads over input, reads
+   * and writes. Omitted when no session is left.
+   */
+  cache?: { hit_share?: number; share_of_cost?: number };
   scope_distribution?: { scope: TaskScope; prompts: number }[];
   price_data: { as_of: string; stale: boolean };
 }
@@ -149,9 +154,10 @@ function savingsOf(sessions: SessionFit[], pricer: Pricer) {
 
 // Each share is rebuilt from summed tokens, since an average of per-session shares would weigh a
 // short session like a long one. A share with no denominator is left out, not zeroed. The token
-// shares cover every session with usage while the cost share covers only those the pricer could
-// price, since a token share needs no price.
-function cacheOf(sessions: SessionFit[], pricer: Pricer): PricedFit["cache"] {
+// share covers every session with cache counts while the cost share covers only those the pricer
+// could price, since a token share needs no price.
+function cacheOf(all: SessionFit[], pricer: Pricer): PricedFit["cache"] {
+  const sessions = all.filter((s) => s.cacheKnown);
   const t = total(sessions.flatMap((s) => [...s.tokens.values()]));
   let cacheUsd = 0;
   let totalUsd = 0;
@@ -163,10 +169,8 @@ function cacheOf(sessions: SessionFit[], pricer: Pricer): PricedFit["cache"] {
     cacheUsd += cache;
   }
   const out: NonNullable<PricedFit["cache"]> = {};
-  if (t.cache_read + t.input > 0) out.hit_share = t.cache_read / (t.cache_read + t.input);
-  if (t.cache_write > 0) {
-    out.unreused_write_share = Math.max(t.cache_write - t.cache_read, 0) / t.cache_write;
-  }
+  const prompted = t.input + t.cache_read + t.cache_write;
+  if (prompted > 0) out.hit_share = t.cache_read / prompted;
   if (totalUsd > 0) out.share_of_cost = Math.min(cacheUsd / totalUsd, 1);
   return Object.keys(out).length > 0 ? out : undefined;
 }

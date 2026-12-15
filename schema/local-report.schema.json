@@ -380,11 +380,6 @@
                           "minimum": 0,
                           "maximum": 1
                         },
-                        "unreused_write_share": {
-                          "type": "number",
-                          "minimum": 0,
-                          "maximum": 1
-                        },
                         "share_of_cost": {
                           "type": "number",
                           "minimum": 0,
