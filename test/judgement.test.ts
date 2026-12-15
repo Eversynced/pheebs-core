@@ -34,15 +34,29 @@ const testPass: Step = ["tool_use_completed", { tool_intent: "test_run" }];
 const testFail: Step = ["tool_use_failed", { tool_intent: "test_run" }];
 
 describe("labelSignals", () => {
-  it("pushback_rate is the share of fully labeled sessions with a pushback", () => {
+  it("pushback_rate counts an unlabeled prompt as no pushback, so it is a lower bound, and reports the sessions that had one", () => {
     const rows = [
       ...cc("a", prompt("task"), edit, prompt("pushback")),
       ...cc("b", prompt("task"), edit, prompt("approval")),
-      // One prompt without a gated label might have been a pushback: the session is left out.
       ...cc("c", prompt("task"), unlabeled),
       ...cc("d", unlabeled),
     ];
-    expect(labelSignals(rows, options).pushback_rate).toMatchObject({ value: 0.5, unit: "share" });
+    expect(labelSignals(rows, options).pushback_rate).toEqual({
+      value: 0.25,
+      unit: "share",
+      sessions: 4,
+      with_pushback: 1,
+      with_unlabeled: 2,
+    });
+  });
+
+  it("pushback_rate leaves out a session with no prompt at all, which has nothing to push back on", () => {
+    const rows = [...cc("a", prompt("pushback")), ...cc("b", edit, testPass)];
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({
+      value: 1,
+      sessions: 1,
+      with_unlabeled: 0,
+    });
   });
 
   it("refinement_to_repair counts direction and pushback after a passed check over repairs, and keeps a session's labeled prompts when another is unlabeled", () => {
@@ -75,11 +89,6 @@ describe("labelSignals", () => {
     expect(labelSignals(rows, options).refinement_to_repair).toEqual({
       reason: "insufficient_data",
     });
-  });
-
-  it("pushback_rate is insufficient_data when labels exist but no session is fully labeled", () => {
-    const rows = cc("a", prompt("task"), unlabeled);
-    expect(labelSignals(rows, options).pushback_rate).toEqual({ reason: "insufficient_data" });
   });
 
   it("reads a session on the day it ended, whole, and leaves out one that ended before the window", () => {
@@ -125,9 +134,13 @@ describe("labelSignals", () => {
       refinement_to_repair: { reason: "needs_classifier_gate" },
       wholesale_accept: { reason: "needs_classifier_gate" },
     });
-    // Beside a labeled prompt it keeps the session from being fully labeled.
+    // Beside a labeled prompt it is unlabeled: no signal, and the session still counts.
     const rows = [...cc("a", prompt("task"), noIntent), ...cc("b", prompt("pushback"))];
-    expect(labelSignals(rows, options).pushback_rate).toMatchObject({ value: 1, unit: "share" });
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({
+      value: 0.5,
+      sessions: 2,
+      with_unlabeled: 1,
+    });
   });
 
   it("keeps an unclassified prompt as a label, so its session stays in the denominator", () => {
@@ -181,13 +194,19 @@ describe("labelSignals", () => {
     });
   });
 
-  it("counts a session with a gated pushback as decided even when another prompt is unlabeled", () => {
+  it("counts a session with a gated pushback once, and one with an unlabeled prompt in both counts", () => {
     const rows = [
       ...cc("a", prompt("task"), edit, prompt("pushback"), unlabeled),
       ...cc("b", prompt("task"), edit, prompt("approval")),
       ...cc("c", prompt("task"), edit, unlabeled),
     ];
-    expect(labelSignals(rows, options).pushback_rate).toMatchObject({ value: 0.5, unit: "share" });
+    expect(labelSignals(rows, options).pushback_rate).toEqual({
+      value: 1 / 3,
+      unit: "share",
+      sessions: 3,
+      with_pushback: 1,
+      with_unlabeled: 2,
+    });
   });
 
   it("carries the counts behind each value, so one session does not read as a rate", () => {
@@ -198,10 +217,11 @@ describe("labelSignals", () => {
       ...cc("d", prompt("pushback"), unlabeled),
     ];
     expect(labelSignals(pushbacks, options).pushback_rate).toEqual({
-      value: 2 / 3,
+      value: 0.5,
       unit: "share",
-      sessions: 3,
+      sessions: 4,
       with_pushback: 2,
+      with_unlabeled: 2,
     });
     const refinements = [
       ...cc("a", prompt("task"), edit, testPass, prompt("direction"), prompt("repair")),
@@ -245,17 +265,19 @@ describe("labelSignals", () => {
     expect(labelSignals(rows, options).refinement_to_repair).toMatchObject({ value: 1 });
   });
 
-  it("counts an interrupt as a pushback, even when no prompt says so", () => {
+  it("does not count an interrupt as a pushback, with or without an unlabeled prompt", () => {
     const interrupt: Step = ["tool_use_failed", { tool_intent: "shell", is_interrupt: true }];
-    const failure: Step = ["tool_use_failed", { tool_intent: "shell", is_interrupt: false }];
     const rows = [
-      ...cc("a", prompt("task"), edit, interrupt, prompt("approval")),
-      ...cc("b", prompt("task"), edit, failure, prompt("approval")),
+      ...cc("a", prompt("task"), edit, prompt("approval")),
+      ...cc("b", prompt("task"), edit, interrupt, prompt("approval")),
       ...cc("c", prompt("task"), edit, interrupt, unlabeled),
+      ...cc("d", prompt("task"), unlabeled),
     ];
     expect(labelSignals(rows, options).pushback_rate).toMatchObject({
-      sessions: 3,
-      with_pushback: 2,
+      value: 0,
+      sessions: 4,
+      with_pushback: 0,
+      with_unlabeled: 2,
     });
   });
 });
