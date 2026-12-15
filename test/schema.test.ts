@@ -231,7 +231,7 @@ describe("the local report schema", () => {
     expect(conforms(golden, schema)).toBe(false);
   });
 
-  it("accepts a withheld coverage and a coverage with no trend", () => {
+  it("accepts a coverage that ignores an ungated request, an absent one and a coverage with no trend", () => {
     const at = (day: string, hour: number, event: string, extra = {}) => ({
       timestamp: `${day}T${hour}:00:00.000Z`,
       event,
@@ -246,11 +246,17 @@ describe("the local report schema", () => {
     });
     const ran = at("2026-10-19", 11, "tool_use_completed", { tool_intent: "test_run" });
 
-    const withheld = buildLocalReport([edit, asked], { days: 30, today: TODAY });
-    expect(withheld.sections.judgement_signals.unavailable.verification_coverage).toBe(
-      "needs_classifier_gate",
+    const ignored = buildLocalReport([edit, asked], { days: 30, today: TODAY });
+    expect(ignored.sections.judgement_signals.verification_coverage).toEqual({
+      value: 0,
+      unit: "share",
+    });
+    expect(conforms(ignored, schema)).toBe(true);
+    const none = buildLocalReport([], { days: 30, today: TODAY });
+    expect(none.sections.judgement_signals.unavailable.verification_coverage).toBe(
+      "insufficient_data",
     );
-    expect(conforms(withheld, schema)).toBe(true);
+    expect(conforms(none, schema)).toBe(true);
 
     const oneWeek = buildLocalReport([edit, ran], { days: 30, today: TODAY });
     expect(oneWeek.sections.judgement_signals.verification_coverage).toEqual({

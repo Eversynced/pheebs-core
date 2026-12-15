@@ -28,6 +28,9 @@ const usage = (model: string): Step => [
   { model, input_tokens: 10, output_tokens: 5, usage_source: "transcript" },
 ];
 
+// An ungated version carries no label.
+const unlabeled: Step = prompt("task", "bounded", "cb-other");
+
 const attr = (rows: unknown[]) => repairAttribution(rows, options);
 
 const heavy = (model: string, scope = "bounded"): Step[] => [
@@ -44,6 +47,7 @@ describe("repairAttribution", () => {
       sessions: 1,
       split: { context: 1, model: 0, task_difficulty: 0 },
       unread: 0,
+      with_unlabeled: 0,
     });
     expect(attr(run("a", ...heavy("claude-fable-5-2")))).toMatchObject({
       split: { context: 1, model: 0, task_difficulty: 0 },
@@ -55,6 +59,7 @@ describe("repairAttribution", () => {
       sessions: 1,
       split: { context: 0, model: 0, task_difficulty: 0 },
       unread: 1,
+      with_unlabeled: 0,
     });
   });
 
@@ -71,6 +76,7 @@ describe("repairAttribution", () => {
       sessions: 1,
       split: { context: 0, model: 1, task_difficulty: 0 },
       unread: 0,
+      with_unlabeled: 0,
     });
   });
 
@@ -89,6 +95,7 @@ describe("repairAttribution", () => {
       sessions: 1,
       split: { context: 0, model: 0, task_difficulty: 0 },
       unread: 1,
+      with_unlabeled: 0,
     });
     expect(split(4)).toMatchObject({ split: { task_difficulty: 1 } });
   });
@@ -119,7 +126,7 @@ describe("repairAttribution", () => {
     expect(attr(run("a", ...withContext(3)))).toMatchObject({ split: { context: 0 } });
   });
 
-  it("calls a session repair-heavy at two repairs and a quarter of its labeled prompts", () => {
+  it("calls a session repair-heavy at two repairs and a quarter of its prompts", () => {
     const repairs = (n: number, total: number) => [
       ...many(n, prompt("repair", "bounded")),
       ...many(total - n, prompt("task", "bounded")),
@@ -134,6 +141,45 @@ describe("repairAttribution", () => {
     expect(heavyCount(1, 2)).toBe(0);
   });
 
+  it("counts an unlabeled prompt as not a repair, so a session is heavy only if it passes the bar without it", () => {
+    const rows = [
+      ...run("sure", ...heavy("claude-sonnet-5-5")),
+      // 2 repairs and 18 unlabeled prompts: the share is at most 100% and at least 10%.
+      ...run(
+        "maybe",
+        ...many(2, prompt("repair", "bounded")),
+        ...many(18, unlabeled),
+        usage("claude-sonnet-5-5"),
+      ),
+    ];
+    expect(attr(rows)).toMatchObject({ sessions: 1, with_unlabeled: 1 });
+  });
+
+  it("counts in with_unlabeled only the left-out sessions that would cross the bar if their unlabeled prompts were repairs", () => {
+    const rows = [
+      ...run("sure", ...heavy("claude-sonnet-5-5"), unlabeled),
+      // One repair and one unlabeled prompt in eight: two repairs would be 25%.
+      ...run(
+        "maybe",
+        prompt("repair", "bounded"),
+        unlabeled,
+        ...many(6, prompt("task", "bounded")),
+        usage("claude-sonnet-5-5"),
+      ),
+      // The same prompts but too many labeled ones for two repairs to reach a quarter.
+      ...run(
+        "no",
+        prompt("repair", "bounded"),
+        unlabeled,
+        ...many(7, prompt("task", "bounded")),
+        usage("claude-sonnet-5-5"),
+      ),
+      // Clean and not heavy.
+      ...run("clean", prompt("task", "bounded"), usage("claude-sonnet-5-5")),
+    ];
+    expect(attr(rows)).toMatchObject({ sessions: 1, with_unlabeled: 1 });
+  });
+
   it("counts a repair-heavy session with no model verdict but gives it no reading", () => {
     const noUsage = heavy("claude-sonnet-5-5").slice(0, -1);
     const offTable = heavy("some-other-model");
@@ -142,6 +188,7 @@ describe("repairAttribution", () => {
       sessions: 2,
       split: { context: 0, model: 0, task_difficulty: 0 },
       unread: 2,
+      with_unlabeled: 0,
     });
   });
 
@@ -151,6 +198,7 @@ describe("repairAttribution", () => {
       sessions: 1,
       split: { context: 0, model: 0, task_difficulty: 0 },
       unread: 1,
+      with_unlabeled: 0,
     });
   });
 
@@ -160,6 +208,7 @@ describe("repairAttribution", () => {
       sessions: 1,
       split: { context: 0, model: 0, task_difficulty: 0 },
       unread: 1,
+      with_unlabeled: 0,
     });
   });
 
@@ -174,6 +223,7 @@ describe("repairAttribution", () => {
       sessions: 3,
       split: { context: 2, model: 0, task_difficulty: 0 },
       unread: 1,
+      with_unlabeled: 0,
     });
   });
 
