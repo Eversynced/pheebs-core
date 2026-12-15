@@ -153,11 +153,9 @@ function savingsOf(sessions: SessionFit[], pricer: Pricer) {
 }
 
 // Each share is rebuilt from summed tokens, since an average of per-session shares would weigh a
-// short session like a long one. A share with no denominator is left out, not zeroed. The token
-// share covers every session with cache counts while the cost share covers only those the pricer
-// could price, since a token share needs no price.
+// short session like a long one. A share with no denominator is left out, not zeroed.
 function cacheOf(all: SessionFit[], pricer: Pricer): PricedFit["cache"] {
-  const sessions = all.filter((s) => s.cacheKnown);
+  const sessions = all.filter((s) => s.countsComplete);
   const t = total(sessions.flatMap((s) => [...s.tokens.values()]));
   let cacheUsd = 0;
   let totalUsd = 0;

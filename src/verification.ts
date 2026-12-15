@@ -1,3 +1,4 @@
+import { isLabeled } from "./judgement.js";
 import {
   bySession,
   field,
@@ -17,19 +18,11 @@ export type Coverage =
 interface Session {
   day: string;
   edited: boolean;
-  /** A check ran after an edit, or a prompt under a gated classifier version asked for one. */
   verified: boolean;
 }
 
-// A request counts only as a label under a gated version, the same test the judgement signals apply.
 function asksForCheck(row: Row, gated: ReadonlySet<string>): boolean {
-  const version = field(row, "classifier_version");
-  return (
-    field(row, "requests_verification") === "true" &&
-    !!field(row, "prompt_intent") &&
-    version !== undefined &&
-    gated.has(version)
-  );
+  return field(row, "requests_verification") === "true" && isLabeled(row, gated);
 }
 
 function sessionOf(events: Timed[], gated: ReadonlySet<string>): Session {

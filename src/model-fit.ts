@@ -92,8 +92,7 @@ export interface SessionFit {
   offTable: boolean;
   hasUsage: boolean;
   tokens: Map<string, TokenCounts>;
-  /** False once a usage row lacks an input, cache read or cache write count, which `tokens` reads as 0. */
-  cacheKnown: boolean;
+  countsComplete: boolean;
 }
 
 const SIZING_INTENTS = new Set(["task", "repair"]);
@@ -124,7 +123,7 @@ function addTokens(fold: SessionFit, model: string, row: Row): void {
   const complete = ["input_tokens", "cache_read_tokens", "cache_write_tokens"].every((k) =>
     hasCount(row, k),
   );
-  if (!complete) fold.cacheKnown = false;
+  if (!complete) fold.countsComplete = false;
   const seen = fold.tokens.get(model) ?? { input: 0, output: 0, cache_read: 0, cache_write: 0 };
   seen.input += count(row, "input_tokens");
   seen.output += count(row, "output_tokens");
@@ -155,7 +154,7 @@ export function foldFit(events: Timed[], gated: ReadonlySet<string>): SessionFit
     offTable: false,
     hasUsage: false,
     tokens: new Map(),
-    cacheKnown: true,
+    countsComplete: true,
   };
   for (const { row } of events) {
     const event = field(row, "event");

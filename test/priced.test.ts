@@ -286,7 +286,6 @@ describe("pricedFit cache", () => {
     const all = [...full, ...noRead, ...noWrite, ...bad, ...noInput];
     expect(priced(all).cache?.hit_share).toBe(300 / 500);
     expect(priced([...noRead, ...noWrite, ...bad, ...noInput]).cache).toBeUndefined();
-    // The cost share leaves the same sessions out, so a session with no cache fields cannot dilute it.
     expect(priced([...full, ...noRead]).cache).toEqual(priced(full).cache);
   });
 
