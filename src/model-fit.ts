@@ -92,7 +92,6 @@ export interface SessionFit {
   offTable: boolean;
   hasUsage: boolean;
   tokens: Map<string, TokenCounts>;
-  /** False once a usage row lacks an input, cache read or cache write count, which `tokens` reads as 0. */
   cacheKnown: boolean;
 }
 
