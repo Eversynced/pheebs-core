@@ -56,12 +56,9 @@ interface CacheCounts {
   input: number;
   read: number;
   write: number;
-  /** False once a row of the session misses one of its three counts. */
   complete: boolean;
 }
 
-// A share built from a count that is missing would read it as 0, so one row without all three takes
-// its whole session out, the same rule the priced block applies.
 function tallyCache(t: Tally, session: string, counts: Record<Count, number | undefined>): void {
   const seen = t.cache.get(session) ?? { input: 0, read: 0, write: 0, complete: true };
   t.cache.set(session, seen);
