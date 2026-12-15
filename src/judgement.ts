@@ -33,7 +33,8 @@ export interface Unavailable {
  * Lines, not sessions, are the weight: a session that changed a lot says more about review
  * attention than one that changed a line. `sessions` is the population, `unchallenged` the part of
  * it that shipped unchecked, and `with_unlabeled` the part with at least one prompt that carries no
- * gated label. An unlabeled prompt is never counted as a challenge or a check, so the share can only
+ * gated label. A session whose prompts all lack a gated label was not measured and is left out; a
+ * session with no prompt at all stays in. An unlabeled prompt is never counted as a challenge or a check, so the share can only
  * read high: it is an upper bound.
  */
 export interface WholesaleAccept extends Signal {
