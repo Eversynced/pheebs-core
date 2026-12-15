@@ -212,7 +212,7 @@
                   "minimum": 0
                 },
                 "with_unlabeled": {
-                  "description": "Sessions with a prompt that carries no gated label. Such a prompt counts as no pushback, so the rate is a lower bound.",
+                  "description": "Sessions with a gated label that also have a prompt without one. Such a prompt counts as no pushback, so the rate is a lower bound.",
                   "type": "integer",
                   "minimum": 0
                 }
@@ -281,7 +281,7 @@
                   "minimum": 0
                 },
                 "with_unlabeled": {
-                  "description": "Sessions with a prompt that carries no gated label. Such a prompt counts as no challenge, so the share is an upper bound.",
+                  "description": "Sessions with a gated label that also have a prompt without one. Such a prompt counts as no challenge, so the share is an upper bound.",
                   "type": "integer",
                   "minimum": 0
                 }
