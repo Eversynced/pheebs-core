@@ -1,3 +1,4 @@
+import { isLabeled } from "./judgement.js";
 import {
   bySession,
   field,
@@ -21,13 +22,7 @@ interface Session {
 }
 
 function asksForCheck(row: Row, gated: ReadonlySet<string>): boolean {
-  const version = field(row, "classifier_version");
-  return (
-    field(row, "requests_verification") === "true" &&
-    !!field(row, "prompt_intent") &&
-    version !== undefined &&
-    gated.has(version)
-  );
+  return field(row, "requests_verification") === "true" && isLabeled(row, gated);
 }
 
 function sessionOf(events: Timed[], gated: ReadonlySet<string>): Session {

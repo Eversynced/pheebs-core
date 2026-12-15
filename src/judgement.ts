@@ -128,16 +128,20 @@ function countShape(fold: Fold, row: Row, intent: string): void {
   if (field(row, "task_scope") === "open_ended") fold.openEnded++;
 }
 
+// A version with no intent carries no label. "unclassified" is a class the classifier returns on
+// purpose, so it is a labeled prompt.
+export function isLabeled(row: Row, gated: ReadonlySet<string>): boolean {
+  const version = field(row, "classifier_version");
+  return !!version && gated.has(version) && !!field(row, "prompt_intent");
+}
+
 function countPrompt(fold: Fold, ev: Timed, gated: ReadonlySet<string>, passed: boolean): void {
   const { row } = ev;
-  const version = field(row, "classifier_version");
   const intent = field(row, "prompt_intent");
   fold.lastPromptAt = ev.at;
   fold.lastPromptIntent = intent;
   fold.lastPromptUnlabeled = false;
-  // A version with no intent carries no label. "unclassified" is a class the classifier returns on
-  // purpose, so it is a labeled prompt.
-  if (!version || !gated.has(version) || !intent) {
+  if (!isLabeled(row, gated) || !intent) {
     fold.unlabeled++;
     fold.lastPromptUnlabeled = true;
     return;
