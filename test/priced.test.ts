@@ -273,7 +273,7 @@ describe("pricedFit cache", () => {
     expect(priced(rows).cache?.hit_share).toBe(50_000 / 550_200);
   });
 
-  it("leaves a session with no cache read or write count out of every cache share, and the cache out when none is left", () => {
+  it("leaves a session with no input, cache read or cache write count out of every cache share, and the cache out when none is left", () => {
     const full = cached("a", {
       input_tokens: 100,
       cache_read_tokens: 300,
@@ -282,8 +282,10 @@ describe("pricedFit cache", () => {
     const noRead = cached("b", { input_tokens: 900, cache_read_tokens: undefined });
     const noWrite = cached("c", { input_tokens: 900, cache_write_tokens: undefined });
     const bad = cached("d", { input_tokens: 900, cache_read_tokens: -5 });
-    expect(priced([...full, ...noRead, ...noWrite, ...bad]).cache?.hit_share).toBe(300 / 500);
-    expect(priced([...noRead, ...noWrite, ...bad]).cache).toBeUndefined();
+    const noInput = cached("e", { input_tokens: undefined, cache_read_tokens: 700 });
+    const all = [...full, ...noRead, ...noWrite, ...bad, ...noInput];
+    expect(priced(all).cache?.hit_share).toBe(300 / 500);
+    expect(priced([...noRead, ...noWrite, ...bad, ...noInput]).cache).toBeUndefined();
     // The cost share leaves the same sessions out, so a session with no cache fields cannot dilute it.
     expect(priced([...full, ...noRead]).cache).toEqual(priced(full).cache);
   });
