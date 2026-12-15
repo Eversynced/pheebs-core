@@ -134,7 +134,6 @@ describe("labelSignals", () => {
       refinement_to_repair: { reason: "needs_classifier_gate" },
       wholesale_accept: { reason: "needs_classifier_gate" },
     });
-    // Beside a labeled prompt it is unlabeled: no signal, and the session still counts.
     const rows = [...cc("a", prompt("task"), noIntent), ...cc("b", prompt("pushback"))];
     expect(labelSignals(rows, options).pushback_rate).toMatchObject({
       value: 0.5,
