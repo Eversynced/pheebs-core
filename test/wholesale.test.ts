@@ -110,7 +110,6 @@ describe("wholesale_accept", () => {
       ...cc("a", prompt("task"), edit(10), prompt("approval")),
       ...cc("checked", prompt("task"), edit(10), testPass, unlabeled),
       ...cc("pushed", prompt("pushback"), edit(30), unlabeled),
-      // The last word is unlabeled: it might have been a pushback, and is read as quiet.
       ...cc("unknown", prompt("task"), edit(10), unlabeled),
       ...cc("silent", edit(10)),
     ];

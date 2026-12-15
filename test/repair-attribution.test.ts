@@ -28,8 +28,7 @@ const usage = (model: string): Step => [
   { model, input_tokens: 10, output_tokens: 5, usage_source: "transcript" },
 ];
 
-// An ungated version carries no label.
-const unlabeled: Step = prompt("task", "bounded", "cb-other");
+const ungatedPrompt: Step = prompt("task", "bounded", "cb-other");
 
 const attr = (rows: unknown[]) => repairAttribution(rows, options);
 
@@ -144,11 +143,10 @@ describe("repairAttribution", () => {
   it("counts an unlabeled prompt as not a repair, so a session is heavy only if it passes the bar without it", () => {
     const rows = [
       ...run("sure", ...heavy("claude-sonnet-5-5")),
-      // 2 repairs and 18 unlabeled prompts: the share is at most 100% and at least 10%.
       ...run(
         "maybe",
         ...many(2, prompt("repair", "bounded")),
-        ...many(18, unlabeled),
+        ...many(18, ungatedPrompt),
         usage("claude-sonnet-5-5"),
       ),
     ];
@@ -157,24 +155,21 @@ describe("repairAttribution", () => {
 
   it("counts in with_unlabeled only the left-out sessions that would cross the bar if their unlabeled prompts were repairs", () => {
     const rows = [
-      ...run("sure", ...heavy("claude-sonnet-5-5"), unlabeled),
-      // One repair and one unlabeled prompt in eight: two repairs would be 25%.
+      ...run("sure", ...heavy("claude-sonnet-5-5"), ungatedPrompt),
       ...run(
         "maybe",
         prompt("repair", "bounded"),
-        unlabeled,
+        ungatedPrompt,
         ...many(6, prompt("task", "bounded")),
         usage("claude-sonnet-5-5"),
       ),
-      // The same prompts but too many labeled ones for two repairs to reach a quarter.
       ...run(
         "no",
         prompt("repair", "bounded"),
-        unlabeled,
+        ungatedPrompt,
         ...many(7, prompt("task", "bounded")),
         usage("claude-sonnet-5-5"),
       ),
-      // Clean and not heavy.
       ...run("clean", prompt("task", "bounded"), usage("claude-sonnet-5-5")),
     ];
     expect(attr(rows)).toMatchObject({ sessions: 1, with_unlabeled: 1 });
