@@ -161,7 +161,7 @@
               "description": "Each signal is a key of this object or a key above, never both.",
               "properties": {
                 "verification_coverage": {
-                  "enum": ["insufficient_data", "needs_classifier_gate"]
+                  "enum": ["insufficient_data"]
                 },
                 "pushback_rate": {
                   "enum": ["insufficient_data", "needs_classifier_gate"]
@@ -182,7 +182,7 @@
             },
             "pushback_rate": {
               "type": "object",
-              "required": ["value", "unit", "sessions", "with_pushback"],
+              "required": ["value", "unit", "sessions", "with_pushback", "with_unlabeled"],
               "additionalProperties": false,
               "properties": {
                 "value": {
@@ -208,6 +208,11 @@
                   "minimum": 1
                 },
                 "with_pushback": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "with_unlabeled": {
+                  "description": "Sessions with a prompt that carries no gated label. Such a prompt counts as no pushback, so the rate is a lower bound.",
                   "type": "integer",
                   "minimum": 0
                 }
@@ -246,7 +251,7 @@
             },
             "wholesale_accept": {
               "type": "object",
-              "required": ["value", "unit", "sessions", "unchallenged"],
+              "required": ["value", "unit", "sessions", "unchallenged", "with_unlabeled"],
               "additionalProperties": false,
               "properties": {
                 "value": {
@@ -272,6 +277,11 @@
                   "minimum": 1
                 },
                 "unchallenged": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "with_unlabeled": {
+                  "description": "Sessions with a prompt that carries no gated label. Such a prompt counts as no challenge, so the share is an upper bound.",
                   "type": "integer",
                   "minimum": 0
                 }
@@ -380,7 +390,7 @@
             },
             "repair_attribution": {
               "type": "object",
-              "required": ["sessions", "split", "unread"],
+              "required": ["sessions", "split", "unread", "with_unlabeled"],
               "additionalProperties": false,
               "properties": {
                 "sessions": {
@@ -407,6 +417,11 @@
                   }
                 },
                 "unread": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "with_unlabeled": {
+                  "description": "Sessions left out that would be repair-heavy if their unlabeled prompts were repairs.",
                   "type": "integer",
                   "minimum": 0
                 }

@@ -41,7 +41,7 @@ export function buildLocalReport(
     sections: {
       repertoire: repertoireSection(rows, today, windows),
       judgement_signals: judgementSignals({
-        verification_coverage: verificationCoverage(rows, days, today),
+        verification_coverage: verificationCoverage(rows, days, today, gatedClassifiers),
         ...judged,
       }),
     },
