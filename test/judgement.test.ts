@@ -265,17 +265,19 @@ describe("labelSignals", () => {
     expect(labelSignals(rows, options).refinement_to_repair).toMatchObject({ value: 1 });
   });
 
-  it("counts an interrupt as a pushback, even when no prompt says so", () => {
+  it("does not count an interrupt as a pushback, with or without an unlabeled prompt", () => {
     const interrupt: Step = ["tool_use_failed", { tool_intent: "shell", is_interrupt: true }];
-    const failure: Step = ["tool_use_failed", { tool_intent: "shell", is_interrupt: false }];
     const rows = [
-      ...cc("a", prompt("task"), edit, interrupt, prompt("approval")),
-      ...cc("b", prompt("task"), edit, failure, prompt("approval")),
+      ...cc("a", prompt("task"), edit, prompt("approval")),
+      ...cc("b", prompt("task"), edit, interrupt, prompt("approval")),
       ...cc("c", prompt("task"), edit, interrupt, unlabeled),
+      ...cc("d", prompt("task"), unlabeled),
     ];
     expect(labelSignals(rows, options).pushback_rate).toMatchObject({
-      sessions: 3,
-      with_pushback: 2,
+      value: 0,
+      sessions: 4,
+      with_pushback: 0,
+      with_unlabeled: 2,
     });
   });
 });

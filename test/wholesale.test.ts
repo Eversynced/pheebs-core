@@ -41,7 +41,13 @@ describe("wholesale_accept", () => {
       ...cc("a", prompt("task"), edit(30), prompt("approval")),
       ...cc("b", prompt("task"), edit(10), testPass, prompt("approval")),
     ];
-    expect(wholesale(rows)).toEqual({ value: 0.75, unit: "share", sessions: 2, unchallenged: 1 });
+    expect(wholesale(rows)).toEqual({
+      value: 0.75,
+      unit: "share",
+      sessions: 2,
+      unchallenged: 1,
+      with_unlabeled: 0,
+    });
   });
 
   it("is not unchallenged with a pushback or a repair, however the session ends", () => {
@@ -90,18 +96,31 @@ describe("wholesale_accept", () => {
       ...cc("no-edit", prompt("task"), prompt("approval")),
       ...session("cursor", "2026-10-13", "cursor", prompt("task"), edit(50), prompt("approval")),
     ];
-    expect(wholesale(rows)).toEqual({ value: 1, unit: "share", sessions: 1, unchallenged: 1 });
+    expect(wholesale(rows)).toEqual({
+      value: 1,
+      unit: "share",
+      sessions: 1,
+      unchallenged: 1,
+      with_unlabeled: 0,
+    });
   });
 
-  it("keeps an edited session with an unlabeled prompt in the population, challenged unless unchecked", () => {
+  it("counts an unlabeled prompt as no challenge, so the share is an upper bound, and reports the sessions that had one", () => {
     const rows = [
       ...cc("a", prompt("task"), edit(10), prompt("approval")),
       ...cc("checked", prompt("task"), edit(10), testPass, unlabeled),
       ...cc("pushed", prompt("pushback"), edit(30), unlabeled),
-      ...cc("unknown", prompt("task"), unlabeled, edit(10)),
+      // The last word is unlabeled: it might have been a pushback, and is read as quiet.
+      ...cc("unknown", prompt("task"), edit(10), unlabeled),
       ...cc("silent", edit(10)),
     ];
-    expect(wholesale(rows)).toEqual({ value: 1 / 7, unit: "share", sessions: 5, unchallenged: 1 });
+    expect(wholesale(rows)).toEqual({
+      value: 3 / 7,
+      unit: "share",
+      sessions: 5,
+      unchallenged: 3,
+      with_unlabeled: 3,
+    });
   });
 
   it("leaves a session with no counted line out of the value and the counts alike", () => {
@@ -121,7 +140,13 @@ describe("wholesale_accept", () => {
       // A real zero is a count: the session stays in, weighing nothing.
       ...cc("g", prompt("task"), edit(0), prompt("approval")),
     ];
-    expect(wholesale(rows)).toEqual({ value: 1 / 3, unit: "share", sessions: 3, unchallenged: 2 });
+    expect(wholesale(rows)).toEqual({
+      value: 1 / 3,
+      unit: "share",
+      sessions: 3,
+      unchallenged: 2,
+      with_unlabeled: 0,
+    });
   });
 
   it("is insufficient_data with labels but no qualifying session, or no counted line, never zero", () => {
@@ -161,6 +186,7 @@ describe("wholesale_accept", () => {
       unit: "share",
       sessions: 2,
       unchallenged: 1,
+      with_unlabeled: 0,
       trend: [1, 0],
     });
   });
