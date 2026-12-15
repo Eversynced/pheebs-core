@@ -53,8 +53,8 @@ export interface PricedFit {
   /** Sessions with a cheaper model that would have been enough, where the pricer could not price what ran or any candidate. */
   unpriced: number;
   /**
-   * Over the sessions whose usage rows all carry a cache read and write count; one without is left
-   * out, since a missing count would read as no cache use. `hit_share` is reads over input, reads
+   * Over the sessions whose usage rows all carry an input, cache read and cache write count; one
+   * without is left out, since a missing count would read as zero. `hit_share` is reads over input, reads
    * and writes. Omitted when no session is left.
    */
   cache?: { hit_share?: number; share_of_cost?: number };

@@ -92,7 +92,7 @@ export interface SessionFit {
   offTable: boolean;
   hasUsage: boolean;
   tokens: Map<string, TokenCounts>;
-  /** False once a usage row lacks a cache read or write count, which `tokens` would read as 0. */
+  /** False once a usage row lacks an input, cache read or cache write count, which `tokens` reads as 0. */
   cacheKnown: boolean;
 }
 
@@ -121,9 +121,10 @@ const count = (row: Row, key: string): number => {
 const hasCount = (row: Row, key: string): boolean => /^[0-9]+$/.test(field(row, key) ?? "");
 
 function addTokens(fold: SessionFit, model: string, row: Row): void {
-  if (!hasCount(row, "cache_read_tokens") || !hasCount(row, "cache_write_tokens")) {
-    fold.cacheKnown = false;
-  }
+  const complete = ["input_tokens", "cache_read_tokens", "cache_write_tokens"].every((k) =>
+    hasCount(row, k),
+  );
+  if (!complete) fold.cacheKnown = false;
   const seen = fold.tokens.get(model) ?? { input: 0, output: 0, cache_read: 0, cache_write: 0 };
   seen.input += count(row, "input_tokens");
   seen.output += count(row, "output_tokens");
