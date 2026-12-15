@@ -18,7 +18,8 @@ export interface Signal {
 
 /**
  * Why a signal is missing, never rendered as zero.
- * - needs_classifier_gate: no prompt in the window carries a label under a gated classifier version.
+ * - needs_classifier_gate: no session in the window has a prompt labeled under a gated classifier
+ *   version, so nothing was measured.
  * - insufficient_data: labels exist, but the signal's denominator is empty (for example no repair
  *   at all, which has no finite refinement-to-repair ratio).
  */
@@ -28,9 +29,10 @@ export interface Unavailable {
 }
 
 /**
- * `sessions` is every session with a prompt, `with_pushback` the part of it with a gated pushback,
- * and `with_unlabeled` the part with at least one prompt that carries no gated label. An unlabeled
- * prompt counts as no pushback, so the rate can only read low, by at most `with_unlabeled` sessions.
+ * `sessions` is every session with at least one gated label, `with_pushback` the part of it with a
+ * gated pushback, and `with_unlabeled` the part that also has a prompt carrying no gated label. An
+ * unlabeled prompt counts as no pushback, so the rate can only read low, by at most `with_unlabeled`
+ * sessions.
  */
 export interface PushbackRate extends Signal {
   unit: "share";
@@ -148,9 +150,9 @@ function signal(
   return { value, unit, ...(trend.length >= 2 && { trend }) };
 }
 
-function countedSignals(sessions: Fold[], labeled: Fold[]): LabelSignals {
+function countedSignals(sessions: Fold[]): LabelSignals {
   const pushback = signal(sessions, "share", pushbackShare);
-  const refinement = signal(labeled, "ratio", refinementRatio);
+  const refinement = signal(sessions, "ratio", refinementRatio);
   return {
     pushback_rate:
       "value" in pushback
@@ -167,8 +169,8 @@ function countedSignals(sessions: Fold[], labeled: Fold[]): LabelSignals {
         ? {
             ...refinement,
             unit: "ratio",
-            repairs: sum(labeled, "repairs"),
-            refinements: sum(labeled, "refinements"),
+            repairs: sum(sessions, "repairs"),
+            refinements: sum(sessions, "refinements"),
           }
         : refinement,
   };
@@ -178,11 +180,10 @@ function countedSignals(sessions: Fold[], labeled: Fold[]): LabelSignals {
  * The share of sessions with a pushback, and refinements per repair, both from prompt labels under
  * the caller's gated classifier versions.
  *
- * A prompt with no gated label carries no signal: it is not a pushback. Every session with a prompt
- * is in the share, so the value is a lower bound, and `with_unlabeled` says how many sessions could
- * hold the missing part. The ratio sums over every session with a label, since a refinement or
- * repair that was labeled is a fact whatever the session's other prompts were. An empty denominator
- * is a reason, never a zero.
+ * A prompt with no gated label carries no signal: it is not a pushback. A session with no gated
+ * label at all was not measured, so it is left out. A partly labeled session stays in, so the value
+ * is a lower bound, and `with_unlabeled` says how many sessions could hold the missing part. An
+ * empty denominator is a reason, never a zero.
  */
 export function labelSignals(rows: readonly unknown[], options: LabelSignalOptions): LabelSignals {
   const since = isoDay(new Date(options.today.getTime() - options.days * 86_400_000));
@@ -200,12 +201,11 @@ export function labelSignals(rows: readonly unknown[], options: LabelSignalOptio
     .map((events) => foldSession(events, options.gatedClassifiers))
     .filter((s) => s.day >= since);
   const labeled = inWindow.filter((s) => s.labeled > 0);
-  const sessions = inWindow.filter((s) => s.labeled + s.unlabeled > 0);
   if (labeled.length === 0) {
     return {
       pushback_rate: { reason: "needs_classifier_gate" },
       refinement_to_repair: { reason: "needs_classifier_gate" },
     };
   }
-  return countedSignals(sessions, labeled);
+  return countedSignals(labeled);
 }

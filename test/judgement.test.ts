@@ -34,19 +34,39 @@ const testPass: Step = ["tool_use_completed", { tool_intent: "test_run" }];
 const testFail: Step = ["tool_use_failed", { tool_intent: "test_run" }];
 
 describe("labelSignals", () => {
-  it("pushback_rate counts an unlabeled prompt as no pushback, so it is a lower bound, and reports the sessions that had one", () => {
+  it("pushback_rate counts an unlabeled prompt as no pushback in a partly labeled session, so it is a lower bound, and reports the sessions that had one", () => {
     const rows = [
       ...cc("a", prompt("task"), edit, prompt("pushback")),
       ...cc("b", prompt("task"), edit, prompt("approval")),
       ...cc("c", prompt("task"), unlabeled),
-      ...cc("d", unlabeled),
     ];
     expect(labelSignals(rows, options).pushback_rate).toEqual({
-      value: 0.25,
+      value: 1 / 3,
       unit: "share",
-      sessions: 4,
+      sessions: 3,
       with_pushback: 1,
-      with_unlabeled: 2,
+      with_unlabeled: 1,
+    });
+  });
+
+  it("leaves a session with no gated label out of both signals, so it is not read as a no", () => {
+    const rows = [
+      ...cc("a", unlabeled),
+      ...cc("b", unlabeled),
+      ...cc("c", unlabeled),
+      ...cc("d", unlabeled),
+      ...cc("e", unlabeled),
+      ...cc("f", unlabeled),
+      ...cc("g", prompt("task"), edit, prompt("pushback")),
+      ...cc("h", prompt("task"), edit, prompt("pushback")),
+      ...cc("i", prompt("task"), edit, prompt("approval")),
+    ];
+    expect(labelSignals(rows, options).pushback_rate).toEqual({
+      value: 2 / 3,
+      unit: "share",
+      sessions: 3,
+      with_pushback: 2,
+      with_unlabeled: 0,
     });
   });
 
