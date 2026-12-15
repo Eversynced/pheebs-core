@@ -17,11 +17,9 @@ export type Coverage =
 interface Session {
   day: string;
   edited: boolean;
-  /** A check ran after an edit, or a prompt under a gated classifier version asked for one. */
   verified: boolean;
 }
 
-// A request counts only as a label under a gated version, the same test the judgement signals apply.
 function asksForCheck(row: Row, gated: ReadonlySet<string>): boolean {
   const version = field(row, "classifier_version");
   return (
