@@ -39,6 +39,34 @@ describe("buildLocalReport", () => {
     expect(`${JSON.stringify(report, null, 2)}\n`).toBe(fixture("local-report-golden.json"));
   });
 
+  it("counts a request for a check under a gated version in verification coverage and in wholesale accept alike", () => {
+    const at = (i: number, event: string, extra: Record<string, unknown> = {}) => ({
+      timestamp: `2026-10-13T08:0${i}:00.000Z`,
+      event,
+      ai_tool: "claude_code",
+      session_id: "s",
+      ...extra,
+    });
+    const log = [
+      at(0, "prompt_submitted", { prompt_intent: "task", classifier_version: "cb-test" }),
+      at(1, "tool_use_completed", { tool_intent: "edit", lines_changed: 5 }),
+      at(2, "prompt_submitted", {
+        prompt_intent: "direction",
+        classifier_version: "cb-test",
+        requests_verification: "true",
+      }),
+    ];
+    const gated = buildLocalReport(log, {
+      days: 30,
+      today: TODAY,
+      gatedClassifiers: new Set(["cb-test"]),
+    }).sections.judgement_signals;
+    expect(gated.verification_coverage).toMatchObject({ value: 1 });
+    expect(gated.wholesale_accept).toMatchObject({ value: 0 });
+    const ungated = buildLocalReport(log, { days: 30, today: TODAY }).sections.judgement_signals;
+    expect(ungated.verification_coverage).toMatchObject({ value: 0 });
+  });
+
   it("reports nothing to judge for an empty log, naming why", () => {
     const report = buildLocalReport([], { days: 30, today: TODAY });
     expect(report.sections.repertoire).toEqual({ enabled: false, reason: "insufficient_data" });

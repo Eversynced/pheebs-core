@@ -12,32 +12,37 @@ import {
 
 export type Coverage =
   | { value: number; unit: "share"; trend?: number[] }
-  | { reason: "insufficient_data" | "needs_classifier_gate" };
+  | { reason: "insufficient_data" };
 
 interface Session {
   day: string;
   edited: boolean;
-  byTool: boolean;
-  /** A prompt asked for a check after an edit, under a classifier the backend may not accept. */
-  byLabel: boolean;
+  /** A check ran after an edit, or a prompt under a gated classifier version asked for one. */
+  verified: boolean;
 }
 
-function sessionOf(events: Timed[]): Session {
-  const session: Session = { day: "", edited: false, byTool: false, byLabel: false };
+// A request counts only as a label under a gated version, the same test the judgement signals apply.
+function asksForCheck(row: Row, gated: ReadonlySet<string>): boolean {
+  const version = field(row, "classifier_version");
+  return (
+    field(row, "requests_verification") === "true" &&
+    !!field(row, "prompt_intent") &&
+    version !== undefined &&
+    gated.has(version)
+  );
+}
+
+function sessionOf(events: Timed[], gated: ReadonlySet<string>): Session {
+  const session: Session = { day: "", edited: false, verified: false };
   for (const { row, day } of events) {
     const event = field(row, "event");
     const intent = field(row, "tool_intent");
     if (day > session.day) session.day = day;
     // Only what followed an edit: a check before any change verified nothing the AI wrote.
     if (session.edited) {
-      if (TOOL_OUTCOMES.has(event ?? "") && VERIFY_INTENTS.has(intent ?? "")) session.byTool = true;
-      if (
-        event === "prompt_submitted" &&
-        field(row, "requests_verification") === "true" &&
-        field(row, "classifier_version")
-      ) {
-        session.byLabel = true;
-      }
+      if (TOOL_OUTCOMES.has(event ?? "") && VERIFY_INTENTS.has(intent ?? ""))
+        session.verified = true;
+      if (event === "prompt_submitted" && asksForCheck(row, gated)) session.verified = true;
     }
     if (event === "tool_use_completed" && intent === "edit") session.edited = true;
   }
@@ -49,12 +54,17 @@ function sessionOf(events: Timed[]): Session {
  * definition a backend uses for the same signal, over the same `days` window and weekly trend.
  *
  * A check counts whether the agent ran it or the engineer asked for it. The asking half rests on
- * a prompt label, and a backend counts a label only under a classifier version it has validated:
- * the log carries `classifier_version` but not that verdict. So a session the asking half alone
- * could verify is one this cannot decide, and the signal is withheld rather than undercounted.
- * Without any classifier no prompt carries a version, and the tool half is the whole answer.
+ * a prompt label, so it counts only under a classifier version in `gated`, the caller's list, and
+ * any other request carries no signal and is ignored. A session verified only by an ignored request
+ * reads as unverified, so the share can only read low. Without a gated version the tool half is the
+ * whole answer.
  */
-export function verificationCoverage(rows: unknown[], days: number, today: Date): Coverage {
+export function verificationCoverage(
+  rows: unknown[],
+  days: number,
+  today: Date,
+  gated: ReadonlySet<string>,
+): Coverage {
   const since = isoDay(new Date(today.getTime() - days * 86_400_000));
 
   const timed: Timed[] = [];
@@ -67,12 +77,11 @@ export function verificationCoverage(rows: unknown[], days: number, today: Date)
 
   // A session belongs to the day it ended on, and it is read whole, even where it began earlier.
   const edited = bySession(timed)
-    .map(sessionOf)
+    .map((events) => sessionOf(events, gated))
     .filter((s) => s.edited && s.day >= since);
   if (edited.length === 0) return { reason: "insufficient_data" };
-  if (edited.some((s) => !s.byTool && s.byLabel)) return { reason: "needs_classifier_gate" };
 
-  const share = (of: Session[]) => of.filter((s) => s.byTool).length / of.length;
+  const share = (of: Session[]) => of.filter((s) => s.verified).length / of.length;
   const weeks = new Map<string, Session[]>();
   for (const s of edited) weeks.set(weekOf(s.day), [...(weeks.get(weekOf(s.day)) ?? []), s]);
   const trend = [...weeks.keys()].sort().map((w) => share(weeks.get(w) as Session[]));
