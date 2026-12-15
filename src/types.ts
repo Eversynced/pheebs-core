@@ -62,8 +62,9 @@ export interface ReportOptions {
   /** The log was written on Windows, where some detectors are unverified. Defaults to false. */
   windows?: boolean;
   /**
-   * Classifier versions whose labels count. The caller owns the list; absent means none, so every
-   * signal built on prompt labels reports `needs_classifier_gate`.
+   * Classifier versions whose labels count. The caller owns the list; absent means none, so the
+   * signals built on prompt labels report `needs_classifier_gate`, except `verification_coverage`,
+   * which then counts tool checks only.
    */
   gatedClassifiers?: ReadonlySet<string>;
 }
