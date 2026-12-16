@@ -65,6 +65,10 @@
         "model_fit": "needs_classifier_gate",
         "repair_attribution": "needs_classifier_gate"
       }
+    },
+    "tokens": {
+      "enabled": false,
+      "reason": "no_usage"
     }
   }
 }

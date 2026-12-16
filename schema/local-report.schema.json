@@ -462,6 +462,95 @@
               }
             }
           }
+        },
+        "tokens": {
+          "description": "Optional in v2 for reports written before it existed. The builder always emits it.",
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["enabled", "reason"],
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "const": false
+                },
+                "reason": {
+                  "const": "no_usage"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["enabled", "sessions", "by_model", "per_day"],
+              "additionalProperties": false,
+              "description": "Facts from transcripts. A count no row carried is a missing key, never 0.",
+              "properties": {
+                "enabled": {
+                  "const": true
+                },
+                "sessions": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "by_model": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["model"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "model": {
+                        "type": "string"
+                      },
+                      "input": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "output": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "cache_read": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "cache_write": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                },
+                "per_day": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["day", "output"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "day": {
+                        "type": "string"
+                      },
+                      "output": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                },
+                "subagent_share": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "cache_share": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            }
+          ]
         }
       }
     }
