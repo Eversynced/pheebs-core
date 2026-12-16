@@ -336,6 +336,55 @@
                 "undecided": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "priced": {
+                  "type": "object",
+                  "required": ["basis", "savings", "unpriced", "price_data"],
+                  "additionalProperties": false,
+                  "description": "Only when the caller passes prices. Dollar figures are an API list-price equivalent, an upper bound.",
+                  "properties": {
+                    "basis": {
+                      "type": "string"
+                    },
+                    "savings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["model", "usd", "sessions"],
+                        "additionalProperties": false,
+                        "properties": {
+                          "model": {
+                            "type": "string"
+                          },
+                          "usd": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "sessions": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        }
+                      }
+                    },
+                    "unpriced": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "price_data": {
+                      "type": "object",
+                      "required": ["as_of", "stale"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "as_of": {
+                          "type": "string"
+                        },
+                        "stale": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
                 }
               }
             },

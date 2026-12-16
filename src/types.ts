@@ -1,5 +1,6 @@
 import type { PushbackRate, RefinementToRepair, WholesaleAccept } from "./judgement.js";
 import type { ModelFit } from "./model-fit.js";
+import type { PricedFit, PriceOptions } from "./priced.js";
 import type { RepairAttribution } from "./repair-attribution.js";
 import type { Competency } from "./repertoire.js";
 
@@ -43,7 +44,7 @@ export interface JudgementSignals {
   pushback_rate?: PushbackRate;
   refinement_to_repair?: RefinementToRepair;
   wholesale_accept?: WholesaleAccept;
-  model_fit?: ModelFit;
+  model_fit?: ModelFit & { priced?: PricedFit };
   repair_attribution?: RepairAttribution;
   unavailable: Partial<Record<SignalName, SignalReason>>;
 }
@@ -67,4 +68,6 @@ export interface ReportOptions {
    * which then counts tool checks only.
    */
   gatedClassifiers?: ReadonlySet<string>;
+  /** Prices for the dollar block of model fit; absent means that block is left out. */
+  prices?: PriceOptions;
 }

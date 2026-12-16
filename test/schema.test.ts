@@ -27,6 +27,7 @@ const KNOWN = new Set([
   "items",
   "minItems",
   "minimum",
+  "exclusiveMinimum",
   "maximum",
   "oneOf",
 ]);
@@ -39,7 +40,10 @@ function conforms(value: unknown, s: Schema): boolean {
     return (s.oneOf as Schema[]).filter((branch) => conforms(value, branch)).length === 1;
   }
   const isObject = typeof value === "object" && value !== null && !Array.isArray(value);
-  if (s.type && !["object", "array", "integer", "number", "string"].includes(s.type as string)) {
+  if (
+    s.type &&
+    !["object", "array", "integer", "number", "string", "boolean"].includes(s.type as string)
+  ) {
     throw new Error(`unsupported type ${s.type}`);
   }
   if (s.type === "object") {
@@ -58,14 +62,22 @@ function conforms(value: unknown, s: Schema): boolean {
     if (typeof s.minItems === "number" && items.length < s.minItems) return false;
     return items.every((item) => conforms(item, s.items as Schema));
   }
-  if (s.type === "integer" && !Number.isInteger(value)) return false;
-  if (s.type === "number" && !Number.isFinite(value)) return false;
-  if (s.type === "string" && typeof value !== "string") return false;
-  if (typeof value === "number") {
-    if (typeof s.minimum === "number" && value < s.minimum) return false;
-    if (typeof s.maximum === "number" && value > s.maximum) return false;
-  }
-  return true;
+  return scalarConforms(value, s);
+}
+
+const KINDS: Record<string, (value: unknown) => boolean> = {
+  integer: Number.isInteger,
+  number: Number.isFinite,
+  string: (v) => typeof v === "string",
+  boolean: (v) => typeof v === "boolean",
+};
+
+function scalarConforms(value: unknown, s: Schema): boolean {
+  if (typeof s.type === "string" && KINDS[s.type] && !KINDS[s.type](value)) return false;
+  if (typeof value !== "number") return true;
+  if (typeof s.minimum === "number" && value < s.minimum) return false;
+  if (typeof s.exclusiveMinimum === "number" && value <= s.exclusiveMinimum) return false;
+  return !(typeof s.maximum === "number" && value > s.maximum);
 }
 
 describe("the local report schema", () => {
@@ -137,6 +149,50 @@ describe("the local report schema", () => {
     );
     expect(noUsage.sections.judgement_signals.unavailable.model_fit).toBe("no_usage");
     expect(conforms(noUsage, schema)).toBe(true);
+  });
+
+  it("accepts the priced block under model_fit, and rejects one with an extra key", () => {
+    const rows = [
+      {
+        timestamp: "2026-10-13T08:00:00.000Z",
+        event: "prompt_submitted",
+        ai_tool: "claude_code",
+        session_id: "a",
+        prompt_intent: "task",
+        task_scope: "bounded",
+        classifier_version: "cb-test",
+      },
+      {
+        timestamp: "2026-10-13T08:01:00.000Z",
+        event: "session_token_usage",
+        ai_tool: "claude_code",
+        session_id: "a",
+        model: "claude-opus-5-5",
+        input_tokens: 10,
+        output_tokens: 5,
+        cache_read_tokens: 3,
+        cache_write_tokens: 2,
+      },
+    ];
+    const prices = {
+      pricer: (m: string) => (m === "claude-opus-5-5" ? 10 : 1),
+      asOf: "2026-10-10",
+    };
+    const report = buildLocalReport(rows, {
+      days: 30,
+      today: TODAY,
+      gatedClassifiers: new Set(["cb-test"]),
+      prices,
+    });
+    const priced = report.sections.judgement_signals.model_fit?.priced;
+    expect(priced?.savings).toHaveLength(1);
+    expect(conforms(report, schema)).toBe(true);
+    const bad = JSON.parse(JSON.stringify(report));
+    bad.sections.judgement_signals.model_fit.priced.effort_suggestions = 2;
+    expect(conforms(bad, schema)).toBe(false);
+    const flat = JSON.parse(JSON.stringify(report));
+    flat.sections.judgement_signals.model_fit.priced.savings[0].usd = 0;
+    expect(conforms(flat, schema)).toBe(false);
   });
 
   it("rejects a reason a signal cannot have and a signal on both sides", () => {
