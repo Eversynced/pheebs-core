@@ -223,6 +223,13 @@ describe("the local report schema", () => {
     expect(conforms(extra, schema)).toBe(false);
   });
 
+  it("accepts a report from 0.3.0 that has no tokens section", () => {
+    const golden = read("fixtures", "local-report-golden.json");
+    expect(golden.sections.tokens).toBeDefined();
+    delete golden.sections.tokens;
+    expect(conforms(golden, schema)).toBe(true);
+  });
+
   it("rejects a reason a signal cannot have and a signal on both sides", () => {
     const golden = read("fixtures", "local-report-golden.json");
     golden.sections.judgement_signals.unavailable.pushback_rate = "needs_backend";

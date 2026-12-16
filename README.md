@@ -33,6 +33,8 @@ The report holds counts, shares and state names. It carries no path, prompt text
 
 The version is `x-schema-version` in that file and `REPORT_SCHEMA_VERSION` in code. It is not a key of the report, so a report stays identical for the same events.
 
+`sections.tokens` was added in 0.4.0 and is optional in v2, so a 0.3.0 report without it still conforms; the builder always emits it. It is the one key added under v2 without a bump: 0.3.0 reports predate it, and a 0.4.0 report is not valid against the 0.3.0 schema.
+
 **Bump rule.** Change the version, the constant and the schema together when a key is added, removed, or changes meaning, or when a value that was allowed stops being allowed. A key that appears only in a case it did not before counts as added. A change to a number's value under the same meaning is not a schema change. A test fails when the constant and the schema disagree, and when the golden report stops conforming.
 
 Commits follow [conventional commits](https://www.conventionalcommits.org/); releases and the changelog are generated from them by release-please.

@@ -16,7 +16,7 @@
     },
     "sections": {
       "type": "object",
-      "required": ["repertoire", "judgement_signals", "tokens"],
+      "required": ["repertoire", "judgement_signals"],
       "additionalProperties": false,
       "properties": {
         "repertoire": {
@@ -464,6 +464,7 @@
           }
         },
         "tokens": {
+          "description": "Optional in v2 for reports written before it existed. The builder always emits it.",
           "oneOf": [
             {
               "type": "object",
