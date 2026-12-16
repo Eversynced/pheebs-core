@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.3.0](https://github.com/Eversynced/pheebs-core/compare/pheebs-core-v0.2.0...pheebs-core-v0.3.0) (2026-12-16)
+
+
+### Features
+
+* a window with no usage rows reads as no_usage, not as waiting for more data ([22f9725](https://github.com/Eversynced/pheebs-core/commit/22f97258879c63b9c3a66d482acd27a97c603106))
+* add cache shares and the scope distribution to priced model fit ([43416aa](https://github.com/Eversynced/pheebs-core/commit/43416aa03b75edcb1fd8e46e4cac9eac391d6cc4))
+* add cache shares and the scope distribution to priced model fit ([f2fc83c](https://github.com/Eversynced/pheebs-core/commit/f2fc83c10e654f66654e5ca38b163a45b409e172))
+* an interrupted tool counts as a pushback ([751349b](https://github.com/Eversynced/pheebs-core/commit/751349be25d2a0bf2a4dd162107545b0c8c482c1))
+* carry the counts behind pushback rate and refinement to repair ([b411fac](https://github.com/Eversynced/pheebs-core/commit/b411facd656042097dbbd75ec80f46696adda689))
+* model fit from the models a session ran on ([eb44686](https://github.com/Eversynced/pheebs-core/commit/eb4468661acdd68cc78bafe0b10c0206f3e8de76))
+* model fit from the models a session ran on ([98fa319](https://github.com/Eversynced/pheebs-core/commit/98fa31965d7092c67f7de6f1ccd8b5fcdf026ac4))
+* price model fit savings with a caller-supplied Pricer ([7ccfe6a](https://github.com/Eversynced/pheebs-core/commit/7ccfe6ac22567a581011a76d579b98544a92e250))
+* price model fit savings with a caller-supplied Pricer ([0d39921](https://github.com/Eversynced/pheebs-core/commit/0d3992160a86a1f0345aa716cbcf11bdedb9d8f3))
+* pushback rate and refinement-to-repair from gated prompt labels ([64a4c68](https://github.com/Eversynced/pheebs-core/commit/64a4c68bdd558f69ed9dc2746dafc61101646217))
+* pushback rate and refinement-to-repair from gated prompt labels ([e59f4a9](https://github.com/Eversynced/pheebs-core/commit/e59f4a908f820927f86c0afb8eb39e5e7d09d6f2))
+* repair attribution from context, model fit and task scope ([3cd2d0e](https://github.com/Eversynced/pheebs-core/commit/3cd2d0ecf7b2ea0455a9c0795a38ce2b7eddd7a2))
+* repair attribution from context, model fit and task scope ([4fe6509](https://github.com/Eversynced/pheebs-core/commit/4fe65095b555700917026893e52b31fed734bb11))
+* the local report carries the judgement signals the events can compute ([1a10576](https://github.com/Eversynced/pheebs-core/commit/1a1057639bb035c30b6d2dea09c23c85a56a66e4))
+* the local report carries the judgement signals the events can compute ([b7618cc](https://github.com/Eversynced/pheebs-core/commit/b7618ccda38578615e420c83e2b43d7aaa676425))
+* wholesale-accept share of unchecked edited lines ([1f0265f](https://github.com/Eversynced/pheebs-core/commit/1f0265f810ab3f1e1234e05a6725830c021c89c1))
+* wholesale-accept share of unchecked edited lines ([e699ac7](https://github.com/Eversynced/pheebs-core/commit/e699ac7c700e6d2506b99de19313dd99e2c68c67))
+
+
+### Bug Fixes
+
+* a failed check or a later edit clears the passed state a refinement needs ([9cce898](https://github.com/Eversynced/pheebs-core/commit/9cce8981dacb02b519bda68406535fb902f959f5))
+* a session with a gated pushback is decided despite an unlabeled prompt ([6f80e29](https://github.com/Eversynced/pheebs-core/commit/6f80e2986a71438c76e20e750761ce5c61b4eae3))
+* a session with no counted line is left out of the wholesale value and counts ([5ef354a](https://github.com/Eversynced/pheebs-core/commit/5ef354a1c0e8b8dffffc84d857935e0f6b38c017))
+* an unclassified prompt takes no scope, so it no longer drops its session ([78fb8f9](https://github.com/Eversynced/pheebs-core/commit/78fb8f903736abdf5d81cfb3514f6eb23b078c49))
+* count an unlabeled prompt as no pushback and report the sessions that had one ([7f4fa1f](https://github.com/Eversynced/pheebs-core/commit/7f4fa1f70dface7442298abfca7db94444702bdb))
+* count an unlabeled prompt as no signal for wholesale accept, report who had one, and keep the interrupt out of the pushback rate ([40f02b5](https://github.com/Eversynced/pheebs-core/commit/40f02b5542017428d0d1241f327574694911b072))
+* count an unlabeled prompt as not a repair and report the sessions that depend on one ([758c611](https://github.com/Eversynced/pheebs-core/commit/758c611cc79ebfb1aaab864f25573d581e1ba065))
+* every edited session enters the wholesale population, only unchallenged needs full labels ([bb41a5c](https://github.com/Eversynced/pheebs-core/commit/bb41a5cf7c2fc31822a9988465d77e3b8e3430ba))
+* leave a session with no gated label out of pushback and refinement signals ([c90b930](https://github.com/Eversynced/pheebs-core/commit/c90b9309f9d8ce18cf37b7069ff378b95194ab84))
+* leave a session with no gated label out of wholesale accept ([9a8cf88](https://github.com/Eversynced/pheebs-core/commit/9a8cf882669695b620a9ba5cf6f5974fe9452006))
+* leave a session with no input count out of the cache shares too ([eb11dba](https://github.com/Eversynced/pheebs-core/commit/eb11dba4da33e40f988c02e80c07fc0fb5eefb77))
+* leave sessions without cache counts out of the cache shares, read hits over all prompt tokens and drop the write share ([244537e](https://github.com/Eversynced/pheebs-core/commit/244537e6228a89ccf6aafdd6816fc05021877e3f))
+* pass the gate to verification coverage and carry the unlabeled counts in the schema ([1e53d5f](https://github.com/Eversynced/pheebs-core/commit/1e53d5ffca4cc7ebce3e637f9c8193d2cf928486))
+
 ## [0.2.0](https://github.com/Eversynced/pheebs-core/compare/pheebs-core-v0.1.0...pheebs-core-v0.2.0) (2026-12-02)
 
 
