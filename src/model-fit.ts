@@ -60,7 +60,7 @@ export interface ModelFit extends Signal {
   undecided: number;
 }
 
-type Verdict = keyof ModelFit["split"];
+export type Verdict = keyof ModelFit["split"];
 
 interface SessionFit {
   day: string;
@@ -126,6 +126,18 @@ function verdictOf(s: SessionFit): Verdict | undefined {
   if (widest === undefined || s.offTable || s.ranks.length === 0) return undefined;
   if (s.ranks.some((r) => r > widest)) return "over_provisioned";
   return s.ranks.some((r) => r >= widest) ? "fit" : "under_powered";
+}
+
+/**
+ * The verdict of one session's events, undefined when it is unsized or cannot be judged, and
+ * whether it has a usage row at all, which tells a missing model from an unjudgeable one.
+ */
+export function sessionFit(
+  events: Timed[],
+  gated: ReadonlySet<string>,
+): { verdict: Verdict | undefined; hasUsage: boolean } {
+  const fold = foldSession(events, gated);
+  return { verdict: fold.sized ? verdictOf(fold) : undefined, hasUsage: fold.hasUsage };
 }
 
 interface Judged {

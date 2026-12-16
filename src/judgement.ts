@@ -81,12 +81,15 @@ export interface LabelSignalOptions {
   gatedClassifiers: ReadonlySet<string>;
 }
 
-interface Fold {
+export interface Fold {
   day: string;
   labeled: number;
   unlabeled: number;
   pushbacks: number;
   repairs: number;
+  contextDirection: number;
+  sizing: number;
+  openEnded: number;
   /** A direction or pushback after a check had passed: the engineer steering past green. */
   refinements: number;
   /** The least tool name seen, so one session is never split between tools. */
@@ -121,6 +124,13 @@ function linesOf(row: Row): number | undefined {
   return count !== undefined && Number.isSafeInteger(count) ? count : undefined;
 }
 
+function countShape(fold: Fold, row: Row, intent: string): void {
+  if (intent === "context" || intent === "direction") fold.contextDirection++;
+  if (intent !== "task" && intent !== "repair") return;
+  fold.sizing++;
+  if (field(row, "task_scope") === "open_ended") fold.openEnded++;
+}
+
 function countPrompt(fold: Fold, ev: Timed, gated: ReadonlySet<string>, passed: boolean): void {
   const { row } = ev;
   const version = field(row, "classifier_version");
@@ -140,6 +150,7 @@ function countPrompt(fold: Fold, ev: Timed, gated: ReadonlySet<string>, passed: 
     fold.verifiedByRequest = true;
   if (intent === "pushback") fold.pushbacks++;
   if (intent === "repair") fold.repairs++;
+  countShape(fold, row, intent);
   if (passed && (intent === "direction" || intent === "pushback")) fold.refinements++;
 }
 
@@ -149,6 +160,9 @@ const emptyFold = (): Fold => ({
   unlabeled: 0,
   pushbacks: 0,
   repairs: 0,
+  contextDirection: 0,
+  sizing: 0,
+  openEnded: 0,
   refinements: 0,
   tool: undefined,
   edits: 0,
@@ -184,7 +198,7 @@ function countEdit(fold: Fold, ev: Timed): void {
 
 // One pass in time order, because a refinement depends on what came before it. Kept apart from
 // the signals so a signal that needs another count adds a field here and nothing else.
-function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
+export function foldSession(events: Timed[], gated: ReadonlySet<string>): Fold {
   const fold = emptyFold();
   // The state is "working": a check passed and nothing has failed or changed since.
   let passed = false;
