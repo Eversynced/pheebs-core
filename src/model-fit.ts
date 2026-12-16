@@ -16,7 +16,12 @@ export type TaskScope = "mechanical" | "bounded" | "cross_cutting" | "open_ended
 // Same length and order: the class a piece of work is worth sits at its scope's rank, so a scope's
 // index is also the rank of the class it recommends.
 export const CLASSES: readonly ModelClass[] = ["small", "medium", "large", "frontier"];
-const SCOPES: readonly TaskScope[] = ["mechanical", "bounded", "cross_cutting", "open_ended"];
+export const SCOPES: readonly TaskScope[] = [
+  "mechanical",
+  "bounded",
+  "cross_cutting",
+  "open_ended",
+];
 
 // A release is added as its own row beside the one it replaces, so it inherits that class.
 const MODEL_CLASSES: ReadonlyMap<string, ModelClass> = new Map([
@@ -87,6 +92,7 @@ export interface SessionFit {
   offTable: boolean;
   hasUsage: boolean;
   tokens: Map<string, TokenCounts>;
+  countsComplete: boolean;
 }
 
 const SIZING_INTENTS = new Set(["task", "repair"]);
@@ -111,7 +117,13 @@ const count = (row: Row, key: string): number => {
   return Number.isSafeInteger(n) && n > 0 ? n : 0;
 };
 
+const hasCount = (row: Row, key: string): boolean => /^[0-9]+$/.test(field(row, key) ?? "");
+
 function addTokens(fold: SessionFit, model: string, row: Row): void {
+  const complete = ["input_tokens", "cache_read_tokens", "cache_write_tokens"].every((k) =>
+    hasCount(row, k),
+  );
+  if (!complete) fold.countsComplete = false;
   const seen = fold.tokens.get(model) ?? { input: 0, output: 0, cache_read: 0, cache_write: 0 };
   seen.input += count(row, "input_tokens");
   seen.output += count(row, "output_tokens");
@@ -142,6 +154,7 @@ export function foldFit(events: Timed[], gated: ReadonlySet<string>): SessionFit
     offTable: false,
     hasUsage: false,
     tokens: new Map(),
+    countsComplete: true,
   };
   for (const { row } of events) {
     const event = field(row, "event");

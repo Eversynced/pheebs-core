@@ -248,6 +248,160 @@ describe("pricedFit savings", () => {
   });
 });
 
+describe("pricedFit cache", () => {
+  const cached = (id: string, t: Partial<Record<string, number>>) => [
+    ask(id, 0, "approval"),
+    use(id, 1, "claude-sonnet-5-5", t),
+  ];
+
+  it("rebuilds each share from summed tokens, not from per-session shares", () => {
+    const rows = [
+      ...cached("a", { input_tokens: 100, cache_read_tokens: 300, cache_write_tokens: 400 }),
+      ...cached("b", { input_tokens: 900, cache_read_tokens: 100, cache_write_tokens: 0 }),
+    ];
+    const { cache } = priced(rows);
+    expect(cache?.hit_share).toBe(400 / 1800);
+    expect(cache).not.toHaveProperty("unreused_write_share");
+  });
+
+  it("reads the hit share over input, reads and writes, since input leaves out the cache writes", () => {
+    const rows = cached("a", {
+      input_tokens: 200,
+      cache_read_tokens: 50_000,
+      cache_write_tokens: 500_000,
+    });
+    expect(priced(rows).cache?.hit_share).toBe(50_000 / 550_200);
+  });
+
+  it("leaves a session with no input, cache read or cache write count out of every cache share, and the cache out when none is left", () => {
+    const full = cached("a", {
+      input_tokens: 100,
+      cache_read_tokens: 300,
+      cache_write_tokens: 100,
+    });
+    const noRead = cached("b", { input_tokens: 900, cache_read_tokens: undefined });
+    const noWrite = cached("c", { input_tokens: 900, cache_write_tokens: undefined });
+    const bad = cached("d", { input_tokens: 900, cache_read_tokens: -5 });
+    const noInput = cached("e", { input_tokens: undefined, cache_read_tokens: 700 });
+    const all = [...full, ...noRead, ...noWrite, ...bad, ...noInput];
+    expect(priced(all).cache?.hit_share).toBe(300 / 500);
+    expect(priced([...noRead, ...noWrite, ...bad, ...noInput]).cache).toBeUndefined();
+    expect(priced([...full, ...noRead]).cache).toEqual(priced(full).cache);
+  });
+
+  it("states each share as a fraction of its own whole", () => {
+    // 1M input at 3 and 1M cache reads at 0.3: the cache is 0.3 of 3.3.
+    const mixed = cached("a", {
+      input_tokens: 1_000_000,
+      output_tokens: 0,
+      cache_read_tokens: 1_000_000,
+      cache_write_tokens: 500_000,
+    });
+    expect(priced(mixed).cache).toEqual({
+      hit_share: 0.4,
+      share_of_cost: (0.3 + 1.875) / (3 + 0.3 + 1.875),
+    });
+    const reads = cached("b", {
+      input_tokens: 0,
+      output_tokens: 0,
+      cache_read_tokens: 10,
+      cache_write_tokens: 40,
+    });
+    expect(priced(reads).cache).toMatchObject({ hit_share: 0.2 });
+  });
+
+  it("takes the cost share over sessions that could be priced, and omits what has no denominator", () => {
+    const rows = [
+      ...cached("a", {
+        input_tokens: 0,
+        output_tokens: 0,
+        cache_read_tokens: 1_000_000,
+        cache_write_tokens: 0,
+      }),
+      ...cached("b", {
+        input_tokens: 0,
+        output_tokens: 0,
+        cache_read_tokens: 1_000_000,
+        cache_write_tokens: 0,
+      }),
+      ask("c", 0, "approval"),
+      use("c", 1, "grok-4.7", { input_tokens: 5_000_000 }),
+    ];
+    expect(priced(rows).cache).toMatchObject({ share_of_cost: 1, hit_share: 2 / 7 });
+    const none = [
+      ask("n", 0, "approval"),
+      use("n", 1, "claude-sonnet-5-5", { input_tokens: 0, output_tokens: 0 }),
+    ];
+    expect(priced(none).cache).toBeUndefined();
+    const noWrites = cached("w", { input_tokens: 10, cache_read_tokens: 0, cache_write_tokens: 0 });
+    expect(priced(noWrites).cache).toEqual({ hit_share: 0, share_of_cost: 0 });
+  });
+});
+
+describe("pricedFit cache cost share when only part of a session prices", () => {
+  it("leaves a session out of the cost share when its cache cannot be priced, not counting it as free", () => {
+    const noCachePrice: Pricer = (model, day, t, bound) =>
+      t.input === 0 && t.output === 0 ? undefined : pricer(model, day, t, bound);
+    const rows = [
+      ask("a", 0, "approval"),
+      use("a", 1, "claude-sonnet-5-5", {
+        input_tokens: 1_000_000,
+        output_tokens: 0,
+        cache_read_tokens: 1_000_000,
+      }),
+    ];
+    const got = priced(rows, { pricer: noCachePrice, asOf: "2026-10-10" });
+    expect(got.cache).toEqual({ hit_share: 0.5 });
+  });
+});
+
+describe("pricedFit cache cost share on a tiered model", () => {
+  it("prices what ran at its lowest tier", () => {
+    const asked = new Set<string>();
+    const tiered: Pricer = (model, day, t, bound) => {
+      asked.add(bound);
+      return pricer(model, day, t, bound);
+    };
+    const rows = [
+      ask("a", 0, "approval"),
+      use("a", 1, "claude-sonnet-5-5", { cache_read_tokens: 1_000_000 }),
+    ];
+    priced(rows, { pricer: tiered, asOf: "2026-10-10" });
+    expect(asked).toEqual(new Set(["low"]));
+  });
+});
+
+describe("pricedFit scope distribution", () => {
+  it("counts gated prompts in the window by scope, in the scope order", () => {
+    const rows = [
+      ask("a", 0, "task", "open_ended"),
+      ask("a", 1, "task", "bounded"),
+      ask("a", 2, "repair", "bounded"),
+      ask("a", 3, "approval"),
+      ev("a", 4, "prompt_submitted", {
+        prompt_intent: "task",
+        classifier_version: "other",
+        task_scope: "mechanical",
+      }),
+      ask("b", 0, "task", "mechanical", "2026-08-01"),
+      ev("a", 6, "tool_use_completed", {
+        classifier_version: "cb-test",
+        task_scope: "cross_cutting",
+      }),
+      ev("a", 5, "prompt_submitted", {
+        prompt_intent: "task",
+        classifier_version: "cb-test",
+        task_scope: "huge",
+      }),
+    ];
+    expect(priced(rows).scope_distribution).toEqual([
+      { scope: "bounded", prompts: 2 },
+      { scope: "open_ended", prompts: 1 },
+    ]);
+    expect(priced([use("a", 0, "claude-sonnet-5-5")]).scope_distribution).toBeUndefined();
+  });
+});
+
 describe("pricedFit provenance", () => {
   it("states its basis and the age of the prices, stale after 45 days", () => {
     const at = (asOf: string) => priced(over("a"), { pricer, asOf }).price_data;

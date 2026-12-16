@@ -3,10 +3,12 @@ import {
   CANDIDATE_MODELS,
   CLASSES,
   foldFit,
+  SCOPES,
   type SessionFit,
+  type TaskScope,
   type TokenCounts,
 } from "./model-fit.js";
-import { bySession, isoDay } from "./repertoire.js";
+import { bySession, field, isoDay } from "./repertoire.js";
 
 export type { TokenCounts } from "./model-fit.js";
 
@@ -50,6 +52,13 @@ export interface PricedFit {
   savings: { model: string; usd: number; sessions: number }[];
   /** Sessions with a cheaper model that would have been enough, where the pricer could not price what ran or any candidate. */
   unpriced: number;
+  /**
+   * Over the sessions whose usage rows all carry an input, cache read and cache write count; one
+   * without is left out, since a missing count would read as zero. `hit_share` is reads over input, reads
+   * and writes. Omitted when no session is left.
+   */
+  cache?: { hit_share?: number; share_of_cost?: number };
+  scope_distribution?: { scope: TaskScope; prompts: number }[];
   price_data: { as_of: string; stale: boolean };
 }
 
@@ -80,15 +89,25 @@ function total(tokens: Iterable<TokenCounts>): TokenCounts {
 }
 
 // Undefined as soon as one model cannot be priced, since a partial sum reads as a real total.
-function costOf(s: SessionFit, pricer: Pricer): number | undefined {
+function costOf(
+  s: SessionFit,
+  pricer: Pricer,
+  pick: (t: TokenCounts) => TokenCounts = (t) => t,
+): number | undefined {
   let usd = 0;
   for (const [model, tokens] of s.tokens) {
-    const part = pricer(model, s.day, tokens, "low");
+    const part = pricer(model, s.day, pick(tokens), "low");
     if (part === undefined) return undefined;
     usd += part;
   }
   return usd;
 }
+
+const cacheOnly = (t: TokenCounts): TokenCounts => ({
+  ...ZERO,
+  cache_read: t.cache_read,
+  cache_write: t.cache_write,
+});
 
 // The classes a session could have run on instead: below the biggest model it used, and no lower
 // than its work needed. Only a session whose every prompt is sized and every model is listed has
@@ -133,6 +152,49 @@ function savingsOf(sessions: SessionFit[], pricer: Pricer) {
   return { savings, unpriced };
 }
 
+// Each share is rebuilt from summed tokens, since an average of per-session shares would weigh a
+// short session like a long one. A share with no denominator is left out, not zeroed.
+function cacheOf(all: SessionFit[], pricer: Pricer): PricedFit["cache"] {
+  const sessions = all.filter((s) => s.countsComplete);
+  const t = total(sessions.flatMap((s) => [...s.tokens.values()]));
+  let cacheUsd = 0;
+  let totalUsd = 0;
+  for (const s of sessions) {
+    const all = costOf(s, pricer);
+    const cache = costOf(s, pricer, cacheOnly);
+    if (all === undefined || cache === undefined) continue;
+    totalUsd += all;
+    cacheUsd += cache;
+  }
+  const out: NonNullable<PricedFit["cache"]> = {};
+  const prompted = t.input + t.cache_read + t.cache_write;
+  if (prompted > 0) out.hit_share = t.cache_read / prompted;
+  if (totalUsd > 0) out.share_of_cost = Math.min(cacheUsd / totalUsd, 1);
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+// Counted per prompt, on the day it was asked: a scope is a fact about one prompt, so a long session
+// that began before the window still contributes the prompts it asked inside it.
+function scopesOf(
+  rows: readonly unknown[],
+  since: string,
+  gated: ReadonlySet<string>,
+): PricedFit["scope_distribution"] {
+  const counts = new Map<TaskScope, number>();
+  for (const { row, day } of timedRows(rows)) {
+    if (day < since || field(row, "event") !== "prompt_submitted") continue;
+    const version = field(row, "classifier_version");
+    const scope = SCOPES.find((s) => s === field(row, "task_scope"));
+    if (!version || !gated.has(version) || !scope) continue;
+    counts.set(scope, (counts.get(scope) ?? 0) + 1);
+  }
+  const out = SCOPES.flatMap((scope) => {
+    const prompts = counts.get(scope);
+    return prompts ? [{ scope, prompts }] : [];
+  });
+  return out.length > 0 ? out : undefined;
+}
+
 function priceData(asOf: string, today: Date): PricedFit["price_data"] {
   const at = Date.parse(`${asOf}T00:00:00Z`);
   const age = (Date.parse(`${isoDay(today)}T00:00:00Z`) - at) / 86_400_000;
@@ -140,7 +202,8 @@ function priceData(asOf: string, today: Date): PricedFit["price_data"] {
 }
 
 /**
- * Model fit in dollars: what a cheaper model that was enough would have saved. Every dollar figure is an API list-price
+ * Model fit in dollars: what a cheaper model that was enough would have saved, the cache's share of
+ * the work, and the scopes the prompts asked for. Every dollar figure is an API list-price
  * equivalent, an upper bound, since a seat-based plan saves nothing and a cheaper model's own
  * token count is unknowable.
  */
@@ -155,9 +218,13 @@ export function pricedFit(
   const { asOf } = options.prices;
   const pricer = safe(options.prices.pricer);
   const used = sessions.filter((s) => s.hasUsage);
+  const cache = cacheOf(used, pricer);
+  const scope_distribution = scopesOf(rows, since, options.gatedClassifiers);
   return {
     basis: BASIS,
     ...savingsOf(used, pricer),
+    ...(cache && { cache }),
+    ...(scope_distribution && { scope_distribution }),
     price_data: priceData(asOf, options.today),
   };
 }
