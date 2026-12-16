@@ -337,6 +337,11 @@
                   "type": "integer",
                   "minimum": 0
                 },
+                "unsized": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Optional in v2 for reports written before it existed. Sessions left out because a prompt was not sized or none was labeled; the split, undecided and unsized add up to every session in the window."
+                },
                 "priced": {
                   "type": "object",
                   "required": ["basis", "savings", "unpriced", "price_data"],

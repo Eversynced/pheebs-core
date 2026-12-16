@@ -62,15 +62,18 @@ export interface ModelFitUnavailable {
 
 /**
  * Whether the models a session ran on matched the size of its work. `sessions` is the denominator:
- * the sessions that could be judged, not every sized one. `undecided` counts sized sessions that
- * could not be judged (no usage rows, no task or repair prompt, or a model off the table), which
- * are never read as a miss.
+ * the sessions that could be judged. `undecided` counts sessions whose prompts were all sized but
+ * that could not be judged (no usage rows, no task or repair prompt, or a model off the table).
+ * `unsized` counts every other session in the window: one with a prompt no gated classifier sized,
+ * or with no labeled prompt at all. Neither is ever read as a miss, and the split, `undecided` and
+ * `unsized` add up to every session in the window.
  */
 export interface ModelFit extends Signal {
   unit: "share";
   sessions: number;
   split: { fit: number; over_provisioned: number; under_powered: number };
   undecided: number;
+  unsized: number;
 }
 
 export type Verdict = keyof ModelFit["split"];
@@ -233,5 +236,6 @@ export function modelFit(
       under_powered: count("under_powered"),
     },
     undecided: sized.length - judged.length,
+    unsized: sessions.length - sized.length,
   };
 }
