@@ -105,7 +105,49 @@ describe("the local report schema", () => {
     }
   });
 
-  it("accepts a withheld coverage and a coverage with no trend", () => {
+  it("accepts the report of a gated log, with every signal present or with a reason", () => {
+    const at = (id: string, i: number, event: string, extra = {}) => ({
+      timestamp: `2026-10-13T08:0${i}:00.000Z`,
+      event,
+      ai_tool: "claude_code",
+      session_id: id,
+      ...extra,
+    });
+    const asked = (i: number, intent: string) =>
+      at("a", i, "prompt_submitted", {
+        prompt_intent: intent,
+        task_scope: "bounded",
+        classifier_version: "cb-test",
+      });
+    const rows = [
+      asked(0, "task"),
+      asked(1, "repair"),
+      asked(2, "repair"),
+      at("a", 3, "session_token_usage", { model: "claude-sonnet-5-5" }),
+      at("a", 4, "tool_use_completed", { tool_intent: "edit", lines_changed: 5 }),
+    ];
+    const options = { days: 30, today: TODAY, gatedClassifiers: new Set(["cb-test"]) };
+    const report = buildLocalReport(rows, options);
+    expect(report.sections.judgement_signals).toHaveProperty("wholesale_accept");
+    expect(report.sections.judgement_signals).toHaveProperty("repair_attribution");
+    expect(conforms(report, schema)).toBe(true);
+    const noUsage = buildLocalReport(
+      rows.filter((r) => r.event !== "session_token_usage"),
+      options,
+    );
+    expect(noUsage.sections.judgement_signals.unavailable.model_fit).toBe("no_usage");
+    expect(conforms(noUsage, schema)).toBe(true);
+  });
+
+  it("rejects a reason a signal cannot have and a signal on both sides", () => {
+    const golden = read("fixtures", "local-report-golden.json");
+    golden.sections.judgement_signals.unavailable.pushback_rate = "needs_backend";
+    expect(conforms(golden, schema)).toBe(false);
+    golden.sections.judgement_signals.unavailable.pushback_rate = "no_usage";
+    expect(conforms(golden, schema)).toBe(false);
+  });
+
+  it("accepts a coverage that ignores an ungated request, an absent one and a coverage with no trend", () => {
     const at = (day: string, hour: number, event: string, extra = {}) => ({
       timestamp: `${day}T${hour}:00:00.000Z`,
       event,
@@ -120,11 +162,17 @@ describe("the local report schema", () => {
     });
     const ran = at("2026-10-19", 11, "tool_use_completed", { tool_intent: "test_run" });
 
-    const withheld = buildLocalReport([edit, asked], { days: 30, today: TODAY });
-    expect(withheld.sections.judgement_signals.unavailable.verification_coverage).toBe(
-      "needs_classifier_gate",
+    const ignored = buildLocalReport([edit, asked], { days: 30, today: TODAY });
+    expect(ignored.sections.judgement_signals.verification_coverage).toEqual({
+      value: 0,
+      unit: "share",
+    });
+    expect(conforms(ignored, schema)).toBe(true);
+    const none = buildLocalReport([], { days: 30, today: TODAY });
+    expect(none.sections.judgement_signals.unavailable.verification_coverage).toBe(
+      "insufficient_data",
     );
-    expect(conforms(withheld, schema)).toBe(true);
+    expect(conforms(none, schema)).toBe(true);
 
     const oneWeek = buildLocalReport([edit, ran], { days: 30, today: TODAY });
     expect(oneWeek.sections.judgement_signals.verification_coverage).toEqual({

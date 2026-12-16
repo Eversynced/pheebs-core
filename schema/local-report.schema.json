@@ -2,13 +2,18 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Local report",
   "description": "What buildLocalReport returns: the report a backend's insights route would answer, built from events alone.",
-  "x-schema-version": "1",
+  "x-schema-version": "2",
   "type": "object",
   "required": ["local", "days", "sections"],
   "additionalProperties": false,
   "properties": {
-    "local": { "const": true },
-    "days": { "type": "integer", "minimum": 1 },
+    "local": {
+      "const": true
+    },
+    "days": {
+      "type": "integer",
+      "minimum": 1
+    },
     "sections": {
       "type": "object",
       "required": ["repertoire", "judgement_signals"],
@@ -21,8 +26,12 @@
               "required": ["enabled", "reason"],
               "additionalProperties": false,
               "properties": {
-                "enabled": { "const": false },
-                "reason": { "const": "insufficient_data" }
+                "enabled": {
+                  "const": false
+                },
+                "reason": {
+                  "const": "insufficient_data"
+                }
               }
             },
             {
@@ -37,27 +46,50 @@
               ],
               "additionalProperties": false,
               "properties": {
-                "enabled": { "const": true },
-                "sessions": { "type": "integer", "minimum": 0 },
-                "active_weeks": { "type": "integer", "minimum": 0 },
+                "enabled": {
+                  "const": true
+                },
+                "sessions": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "active_weeks": {
+                  "type": "integer",
+                  "minimum": 0
+                },
                 "coverage_index": {
                   "description": "Absent when nothing can be judged, never 0 of 0.",
                   "type": "object",
                   "required": ["recurring", "applicable"],
                   "additionalProperties": false,
                   "properties": {
-                    "recurring": { "type": "integer", "minimum": 0 },
-                    "applicable": { "type": "integer", "minimum": 1 }
+                    "recurring": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "applicable": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
                   }
                 },
-                "artifact_breadth": { "type": "integer", "minimum": 0 },
+                "artifact_breadth": {
+                  "type": "integer",
+                  "minimum": 0
+                },
                 "compaction": {
                   "type": "object",
                   "required": ["auto", "manual"],
                   "additionalProperties": false,
                   "properties": {
-                    "auto": { "type": "integer", "minimum": 0 },
-                    "manual": { "type": "integer", "minimum": 0 }
+                    "auto": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "manual": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
                   }
                 },
                 "competencies": {
@@ -67,11 +99,17 @@
                     "required": ["name", "state"],
                     "additionalProperties": false,
                     "properties": {
-                      "name": { "type": "string" },
+                      "name": {
+                        "type": "string"
+                      },
                       "state": {
                         "enum": ["unobserved", "adopted", "recurring", "insufficient_data"]
                       },
-                      "recurring_share": { "type": "number", "minimum": 0, "maximum": 1 }
+                      "recurring_share": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
                     }
                   }
                 },
@@ -89,37 +127,255 @@
           "required": ["enabled", "unavailable"],
           "additionalProperties": false,
           "properties": {
-            "enabled": { "const": true },
+            "enabled": {
+              "const": true
+            },
             "verification_coverage": {
               "type": "object",
               "required": ["value", "unit"],
               "additionalProperties": false,
               "properties": {
-                "value": { "type": "number", "minimum": 0, "maximum": 1 },
-                "unit": { "const": "share" },
+                "value": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "unit": {
+                  "const": "share"
+                },
                 "trend": {
                   "description": "Present only with two or more weeks.",
                   "type": "array",
                   "minItems": 2,
-                  "items": { "type": "number", "minimum": 0, "maximum": 1 }
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
                 }
               }
             },
             "unavailable": {
               "type": "object",
-              "required": [
-                "pushback_rate",
-                "refinement_to_repair",
-                "wholesale_accept",
-                "model_fit"
-              ],
+              "additionalProperties": false,
+              "description": "Each signal is a key of this object or a key above, never both.",
+              "properties": {
+                "verification_coverage": {
+                  "enum": ["insufficient_data"]
+                },
+                "pushback_rate": {
+                  "enum": ["insufficient_data", "needs_classifier_gate"]
+                },
+                "refinement_to_repair": {
+                  "enum": ["insufficient_data", "needs_classifier_gate"]
+                },
+                "wholesale_accept": {
+                  "enum": ["insufficient_data", "needs_classifier_gate"]
+                },
+                "model_fit": {
+                  "enum": ["insufficient_data", "needs_classifier_gate", "no_usage"]
+                },
+                "repair_attribution": {
+                  "enum": ["insufficient_data", "needs_classifier_gate", "no_usage"]
+                }
+              }
+            },
+            "pushback_rate": {
+              "type": "object",
+              "required": ["value", "unit", "sessions", "with_pushback", "with_unlabeled"],
               "additionalProperties": false,
               "properties": {
-                "verification_coverage": { "enum": ["insufficient_data", "needs_classifier_gate"] },
-                "pushback_rate": { "const": "needs_backend" },
-                "refinement_to_repair": { "const": "needs_backend" },
-                "wholesale_accept": { "const": "needs_backend" },
-                "model_fit": { "const": "needs_backend" }
+                "value": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "unit": {
+                  "const": "share"
+                },
+                "trend": {
+                  "description": "Present only with two or more weeks.",
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "sessions": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "with_pushback": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "with_unlabeled": {
+                  "description": "Sessions with a gated label that also have a prompt without one. Such a prompt counts as no pushback, so the rate is a lower bound.",
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "refinement_to_repair": {
+              "type": "object",
+              "required": ["value", "unit", "repairs", "refinements"],
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "unit": {
+                  "const": "ratio"
+                },
+                "trend": {
+                  "description": "Present only with two or more weeks.",
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "repairs": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "refinements": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "wholesale_accept": {
+              "type": "object",
+              "required": ["value", "unit", "sessions", "unchallenged", "with_unlabeled"],
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "unit": {
+                  "const": "share"
+                },
+                "trend": {
+                  "description": "Present only with two or more weeks.",
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "sessions": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "unchallenged": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "with_unlabeled": {
+                  "description": "Sessions with a gated label that also have a prompt without one. Such a prompt counts as no challenge, so the share is an upper bound.",
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "model_fit": {
+              "type": "object",
+              "required": ["value", "unit", "sessions", "split", "undecided"],
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "unit": {
+                  "const": "share"
+                },
+                "trend": {
+                  "description": "Present only with two or more weeks.",
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "sessions": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "split": {
+                  "type": "object",
+                  "required": ["fit", "over_provisioned", "under_powered"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "fit": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "over_provisioned": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "under_powered": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "undecided": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "repair_attribution": {
+              "type": "object",
+              "required": ["sessions", "split", "unread", "with_unlabeled"],
+              "additionalProperties": false,
+              "properties": {
+                "sessions": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "split": {
+                  "type": "object",
+                  "required": ["context", "model", "task_difficulty"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "context": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "model": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "task_difficulty": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "unread": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "with_unlabeled": {
+                  "description": "Sessions left out that would be repair-heavy if their unlabeled prompts were repairs.",
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           }
