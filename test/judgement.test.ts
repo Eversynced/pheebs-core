@@ -135,11 +135,12 @@ describe("labelSignals", () => {
     });
   });
 
-  it("names needs_classifier_gate for both when no prompt carries a gated label, and counts a label once its version is gated", () => {
+  it("names needs_classifier_gate for every signal when no prompt carries a gated label, and counts a label once its version is gated", () => {
     const rows = cc("a", unlabeled, edit, unlabeled);
     expect(labelSignals(rows, options)).toEqual({
       pushback_rate: { reason: "needs_classifier_gate" },
       refinement_to_repair: { reason: "needs_classifier_gate" },
+      wholesale_accept: { reason: "needs_classifier_gate" },
     });
     expect(
       labelSignals(rows, { ...options, gatedClassifiers: new Set(["other"]) }).pushback_rate,
@@ -151,6 +152,7 @@ describe("labelSignals", () => {
     expect(labelSignals(cc("a", noIntent), options)).toEqual({
       pushback_rate: { reason: "needs_classifier_gate" },
       refinement_to_repair: { reason: "needs_classifier_gate" },
+      wholesale_accept: { reason: "needs_classifier_gate" },
     });
     const rows = [...cc("a", prompt("task"), noIntent), ...cc("b", prompt("pushback"))];
     expect(labelSignals(rows, options).pushback_rate).toMatchObject({
@@ -280,5 +282,21 @@ describe("labelSignals", () => {
       prompt("repair"),
     );
     expect(labelSignals(rows, options).refinement_to_repair).toMatchObject({ value: 1 });
+  });
+
+  it("does not count an interrupt as a pushback, with or without an unlabeled prompt", () => {
+    const interrupt: Step = ["tool_use_failed", { tool_intent: "shell", is_interrupt: true }];
+    const rows = [
+      ...cc("a", prompt("task"), edit, prompt("approval")),
+      ...cc("b", prompt("task"), edit, interrupt, prompt("approval")),
+      ...cc("c", prompt("task"), edit, interrupt, unlabeled),
+      ...cc("d", prompt("task"), unlabeled),
+    ];
+    expect(labelSignals(rows, options).pushback_rate).toMatchObject({
+      value: 0,
+      sessions: 4,
+      with_pushback: 0,
+      with_unlabeled: 2,
+    });
   });
 });
