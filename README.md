@@ -39,6 +39,23 @@ The version is `x-schema-version` in that file and `REPORT_SCHEMA_VERSION` in co
 
 Commits follow [conventional commits](https://www.conventionalcommits.org/); releases and the changelog are generated from them by release-please.
 
+## Complete session
+
+`model_fit` gives a verdict only for a complete session. A session is dated by its first event and read whole. It is complete when all of these hold:
+
+| Condition | Rule | When it fails |
+| --- | --- | --- |
+| Labels | Every prompt carries a gated label: a `classifier_version` in `gatedClassifiers` and a `prompt_intent`, and there is at least one. | The session counts in `unsized`. |
+| Scope | Every `task` and `repair` prompt carries one of the four scopes, and at least one such prompt exists. `unclassified` is a label the classifier returns on purpose: it needs no scope and sizes nothing. | A missing scope counts in `unsized`; no such prompt, in `undecided`. |
+| Usage present | At least one `session_token_usage` row with a model. | `undecided`. |
+| Model known | Every model that ran has a class in core's table, read through its canonical name. | `undecided`. |
+
+A session that fails Labels, or has a `task` or `repair` prompt with no scope, counts in `unsized` whatever else it lacks. When no session in the window has a gated label, or none has usage, `model_fit` is unavailable with `needs_classifier_gate` or `no_usage`, and nothing is counted.
+
+`priced.savings` also needs a price, and only for a complete session that ran above its work, so that a cheaper candidate class exists. The pricer must price what ran and every cheaper candidate on the session's day, or the session counts in `priced.unpriced`.
+
+In the report, `priced` sits inside `model_fit` and appears only once one session is judged. Within it, `cache` is not limited to complete sessions: it reads every session whose usage rows all carry input, cache read and cache write counts: `hit_share` needs only those counts, and `share_of_cost` also a price. `scope_distribution` counts each prompt with a scope under a gated `classifier_version`, on the day it was asked.
+
 ## Development
 
 ```bash
