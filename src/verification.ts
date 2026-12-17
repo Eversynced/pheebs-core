@@ -13,7 +13,7 @@ import {
 import type { ReviewPass } from "./types.js";
 
 export type Coverage =
-  | { value: number; unit: "share"; trend?: number[]; review_pass?: ReviewPass }
+  | { value: number; unit: "share"; trend?: number[] }
   | { reason: "insufficient_data" };
 
 interface Session {
