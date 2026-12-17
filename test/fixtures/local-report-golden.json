@@ -56,7 +56,11 @@
         "trend": [
           0,
           1
-        ]
+        ],
+        "review_pass": {
+          "sessions": 2,
+          "reviewed": 0
+        }
       },
       "unavailable": {
         "pushback_rate": "needs_classifier_gate",

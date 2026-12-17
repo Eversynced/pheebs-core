@@ -22,7 +22,21 @@ export type RepertoireSection =
       unknown_model_sessions?: number;
     };
 
-export type VerificationCoverage = { value: number; unit: "share"; trend?: number[] };
+/**
+ * Of the sessions with an AI edit in the window, how many ran a review sub-agent after an edit in
+ * that same session. Present only beside verification coverage, so `sessions` is never 0.
+ */
+export interface ReviewPass {
+  sessions: number;
+  reviewed: number;
+}
+
+export type VerificationCoverage = {
+  value: number;
+  unit: "share";
+  trend?: number[];
+  review_pass?: ReviewPass;
+};
 
 export type SignalName =
   | "verification_coverage"

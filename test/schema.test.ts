@@ -293,6 +293,7 @@ describe("the local report schema", () => {
     expect(ignored.sections.judgement_signals.verification_coverage).toEqual({
       value: 0,
       unit: "share",
+      review_pass: { sessions: 1, reviewed: 0 },
     });
     expect(conforms(ignored, schema)).toBe(true);
     const none = buildLocalReport([], { days: 30, today: TODAY });
@@ -305,8 +306,28 @@ describe("the local report schema", () => {
     expect(oneWeek.sections.judgement_signals.verification_coverage).toEqual({
       value: 1,
       unit: "share",
+      review_pass: { sessions: 1, reviewed: 0 },
     });
     expect(conforms(oneWeek, schema)).toBe(true);
+  });
+
+  it("accepts a review pass, a v2 report written before it, and rejects one with an extra key", () => {
+    const golden = read("fixtures", "local-report-golden.json");
+    const coverage = golden.sections.judgement_signals.verification_coverage;
+    expect(coverage.review_pass).toBeDefined();
+    expect(conforms(golden, schema)).toBe(true);
+    const older = JSON.parse(JSON.stringify(golden));
+    delete older.sections.judgement_signals.verification_coverage.review_pass;
+    expect(conforms(older, schema)).toBe(true);
+    const extra = JSON.parse(JSON.stringify(golden));
+    extra.sections.judgement_signals.verification_coverage.review_pass.share = 0;
+    expect(conforms(extra, schema)).toBe(false);
+    const empty = JSON.parse(JSON.stringify(golden));
+    empty.sections.judgement_signals.verification_coverage.review_pass = {
+      sessions: 0,
+      reviewed: 0,
+    };
+    expect(conforms(empty, schema)).toBe(false);
   });
 
   it("rejects a value that breaks a bound, an enum, a required key or a trend length", () => {

@@ -27,5 +27,6 @@ export type {
   PracticeState,
   RepertoireSection,
   ReportOptions,
+  ReviewPass,
   VerificationCoverage,
 } from "./types.js";

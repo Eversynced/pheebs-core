@@ -152,6 +152,22 @@
                     "minimum": 0,
                     "maximum": 1
                   }
+                },
+                "review_pass": {
+                  "description": "Optional in v2 for reports written before it existed. Of the sessions with an AI edit, how many ran a review sub-agent after an edit in that same session.",
+                  "type": "object",
+                  "required": ["sessions", "reviewed"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "sessions": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "reviewed": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
                 }
               }
             },
