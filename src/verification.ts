@@ -1,5 +1,4 @@
 import { isLabeled } from "./judgement.js";
-import type { ReviewPass } from "./types.js";
 import {
   bySession,
   field,
@@ -11,6 +10,7 @@ import {
   VERIFY_INTENTS,
   weekOf,
 } from "./repertoire.js";
+import type { ReviewPass } from "./types.js";
 
 export type Coverage =
   | { value: number; unit: "share"; trend?: number[]; review_pass?: ReviewPass }
@@ -30,19 +30,21 @@ function asksForCheck(row: Row, gated: ReadonlySet<string>): boolean {
 function sessionOf(events: Timed[], gated: ReadonlySet<string>): Session {
   const session: Session = { day: "", edited: false, verified: false, reviewed: false };
   for (const { row, day } of events) {
-    const event = field(row, "event");
-    const intent = field(row, "tool_intent");
     if (day > session.day) session.day = day;
-    // Only what followed an edit: a check before any change verified nothing the AI wrote.
-    if (session.edited) {
-      if (TOOL_OUTCOMES.has(event ?? "") && VERIFY_INTENTS.has(intent ?? ""))
-        session.verified = true;
-      if (event === "prompt_submitted" && asksForCheck(row, gated)) session.verified = true;
-      if (event === "subagent_spawned" && field(row, "role") === "review") session.reviewed = true;
-    }
-    if (event === "tool_use_completed" && intent === "edit") session.edited = true;
+    // Only what followed an edit: a check or a review before any change saw nothing the AI wrote.
+    if (session.edited) markFollowUp(session, row, gated);
+    if (field(row, "event") === "tool_use_completed" && field(row, "tool_intent") === "edit")
+      session.edited = true;
   }
   return session;
+}
+
+function markFollowUp(session: Session, row: Row, gated: ReadonlySet<string>): void {
+  const event = field(row, "event");
+  if (TOOL_OUTCOMES.has(event ?? "") && VERIFY_INTENTS.has(field(row, "tool_intent") ?? ""))
+    session.verified = true;
+  if (event === "prompt_submitted" && asksForCheck(row, gated)) session.verified = true;
+  if (event === "subagent_spawned" && field(row, "role") === "review") session.reviewed = true;
 }
 
 // A session belongs to the day it ended on, and it is read whole, even where it began earlier.
