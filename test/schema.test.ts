@@ -230,6 +230,42 @@ describe("the local report schema", () => {
     expect(conforms(golden, schema)).toBe(true);
   });
 
+  it("accepts a model fit from 0.3.0 that has no unsized count", () => {
+    const rows = ["a", "b"].flatMap((id) => [
+      {
+        timestamp: "2026-10-13T08:00:00.000Z",
+        event: "prompt_submitted",
+        ai_tool: "claude_code",
+        session_id: id,
+        prompt_intent: "task",
+        classifier_version: "cb-test",
+        task_scope: "bounded",
+      },
+      {
+        timestamp: "2026-10-13T09:00:00.000Z",
+        event: "session_token_usage",
+        ai_tool: "claude_code",
+        session_id: id,
+        model: "claude-sonnet-5-5",
+        from_subagent: false,
+        input_tokens: 10,
+        output_tokens: 4,
+      },
+    ]);
+    const report = buildLocalReport(rows, {
+      days: 30,
+      today: TODAY,
+      gatedClassifiers: new Set(["cb-test"]),
+    });
+    expect(report.sections.judgement_signals).toMatchObject({ model_fit: { unsized: 0 } });
+    expect(conforms(report, schema)).toBe(true);
+    const old = JSON.parse(JSON.stringify(report));
+    delete old.sections.judgement_signals.model_fit.unsized;
+    expect(conforms(old, schema)).toBe(true);
+    old.sections.judgement_signals.model_fit.unsized = -1;
+    expect(conforms(old, schema)).toBe(false);
+  });
+
   it("rejects a reason a signal cannot have and a signal on both sides", () => {
     const golden = read("fixtures", "local-report-golden.json");
     golden.sections.judgement_signals.unavailable.pushback_rate = "needs_backend";

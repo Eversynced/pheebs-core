@@ -79,6 +79,7 @@ describe("modelFit", () => {
       sessions: 4,
       split: { fit: 2, over_provisioned: 1, under_powered: 1 },
       undecided: 0,
+      unsized: 0,
     });
   });
 
@@ -138,6 +139,7 @@ describe("modelFit", () => {
       sessions: 1,
       split: { fit: 1, over_provisioned: 0, under_powered: 0 },
       undecided: 4,
+      unsized: 1,
     });
   });
 
@@ -161,7 +163,20 @@ describe("modelFit", () => {
         usage("claude-sonnet-5-5"),
       ),
     ];
-    expect(fitOf(rows)).toMatchObject({ sessions: 1, undecided: 0 });
+    expect(fitOf(rows)).toMatchObject({ sessions: 1, undecided: 0, unsized: 3 });
+  });
+
+  it("counts the sessions it leaves out, so the rows add up to every session in the window", () => {
+    const rows = [
+      ...run("ok", task("bounded"), usage("claude-sonnet-5-5")),
+      ...run("half-a", task("bounded"), task(undefined), usage("claude-sonnet-5-5")),
+      ...run("half-b", task("bounded"), task(undefined), usage("claude-sonnet-5-5")),
+    ];
+    const fit = fitOf(rows);
+    expect(fit).toMatchObject({ sessions: 1, undecided: 0, unsized: 2 });
+    if (!("split" in fit)) throw new Error("expected a fit");
+    const { fit: f, over_provisioned: o, under_powered: u } = fit.split;
+    expect(f + o + u + fit.undecided + fit.unsized).toBe(3);
   });
 
   it("names why it is absent, never a zero", () => {
@@ -231,6 +246,7 @@ describe("modelFit", () => {
       sessions: 3,
       split: { fit: 2, over_provisioned: 1, under_powered: 0 },
       undecided: 0,
+      unsized: 0,
       trend: [1, 1, 0],
     });
   });
