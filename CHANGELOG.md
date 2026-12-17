@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0](https://github.com/Eversynced/pheebs-core/compare/pheebs-core-v0.3.0...pheebs-core-v0.4.0) (2026-12-17)
+
+
+### Features
+
+* add token usage to the local report ([b7babf6](https://github.com/Eversynced/pheebs-core/commit/b7babf693e6f346785bce5f892d5bef4d8752cc4))
+* count the sessions model fit leaves out as unsized ([2f237e5](https://github.com/Eversynced/pheebs-core/commit/2f237e51d9e098160fc62fad2ba7c6c45b76c48b))
+* count the sessions model fit leaves out as unsized ([e9c9e9d](https://github.com/Eversynced/pheebs-core/commit/e9c9e9da292c7adaaf64a3147238570521644f87))
+
+
+### Bug Fixes
+
+* make the tokens section optional in the v2 report schema ([b53b5ad](https://github.com/Eversynced/pheebs-core/commit/b53b5ad7e26521789fc2ad8f01feeaaa3e2b89c8))
+
 ## [0.3.0](https://github.com/Eversynced/pheebs-core/compare/pheebs-core-v0.2.0...pheebs-core-v0.3.0) (2026-12-16)
 
 
