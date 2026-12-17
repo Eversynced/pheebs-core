@@ -154,7 +154,7 @@
                   }
                 },
                 "review_pass": {
-                  "description": "Optional in v2 for reports written before it existed. Of the sessions with an AI edit, how many ran a review sub-agent after an edit in that same session.",
+                  "description": "Optional in v2 for reports written before it existed. Of the sessions with an AI edit from a client that records a sub-agent role, how many ran a review sub-agent after an edit in that same session. Absent when there are none.",
                   "type": "object",
                   "required": ["sessions", "reviewed"],
                   "additionalProperties": false,

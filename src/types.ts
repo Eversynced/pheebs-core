@@ -23,8 +23,9 @@ export type RepertoireSection =
     };
 
 /**
- * Of the sessions with an AI edit in the window, how many ran a review sub-agent after an edit in
- * that same session. Present only beside verification coverage, so `sessions` is never 0.
+ * Of the sessions with an AI edit in the window from a client that records a sub-agent's role, how
+ * many ran a review sub-agent after an edit in that same session. Absent when there are none, so
+ * `sessions` is never 0.
  */
 export interface ReviewPass {
   sessions: number;

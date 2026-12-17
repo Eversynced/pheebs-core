@@ -293,7 +293,6 @@ describe("the local report schema", () => {
     expect(ignored.sections.judgement_signals.verification_coverage).toEqual({
       value: 0,
       unit: "share",
-      review_pass: { sessions: 1, reviewed: 0 },
     });
     expect(conforms(ignored, schema)).toBe(true);
     const none = buildLocalReport([], { days: 30, today: TODAY });
@@ -306,7 +305,6 @@ describe("the local report schema", () => {
     expect(oneWeek.sections.judgement_signals.verification_coverage).toEqual({
       value: 1,
       unit: "share",
-      review_pass: { sessions: 1, reviewed: 0 },
     });
     expect(conforms(oneWeek, schema)).toBe(true);
   });

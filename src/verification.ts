@@ -1,5 +1,6 @@
 import { isLabeled } from "./judgement.js";
 import {
+  atLeast,
   bySession,
   field,
   inSession,
@@ -21,6 +22,17 @@ interface Session {
   edited: boolean;
   verified: boolean;
   reviewed: boolean;
+  recordsRole: boolean;
+}
+
+// The first client to record a sub-agent's role, on every harness. A session from an earlier one,
+// or with no version on any row, could not have shown a review, so it is left out of the review
+// pass rather than read as unreviewed.
+const ROLE_SINCE = "0.8.0";
+
+function recordsRole(events: Timed[]): boolean {
+  const versions = events.flatMap(({ row }) => field(row, "version") || []);
+  return versions.length > 0 && versions.every((v) => atLeast(v, ROLE_SINCE));
 }
 
 function asksForCheck(row: Row, gated: ReadonlySet<string>): boolean {
@@ -28,7 +40,13 @@ function asksForCheck(row: Row, gated: ReadonlySet<string>): boolean {
 }
 
 function sessionOf(events: Timed[], gated: ReadonlySet<string>): Session {
-  const session: Session = { day: "", edited: false, verified: false, reviewed: false };
+  const session: Session = {
+    day: "",
+    edited: false,
+    verified: false,
+    reviewed: false,
+    recordsRole: recordsRole(events),
+  };
   for (const { row, day } of events) {
     if (day > session.day) session.day = day;
     // Only what followed an edit: a check or a review before any change saw nothing the AI wrote.
@@ -97,11 +115,12 @@ export function verificationCoverage(
 }
 
 /**
- * Of the same edited sessions, how many ran a review sub-agent after an edit, credited only to the
- * session the review ran in. Undefined when none edited, never 0 of 0.
+ * Of the same edited sessions, those from a client that records a sub-agent's role, and how many
+ * of them ran a review sub-agent after an edit, credited only to the session the review ran in.
+ * Undefined when there are none, never 0 of 0.
  */
 export function reviewPass(rows: unknown[], days: number, today: Date): ReviewPass | undefined {
-  const edited = editedSessions(rows, days, today, new Set());
+  const edited = editedSessions(rows, days, today, new Set()).filter((s) => s.recordsRole);
   if (edited.length === 0) return undefined;
   return { sessions: edited.length, reviewed: edited.filter((s) => s.reviewed).length };
 }
