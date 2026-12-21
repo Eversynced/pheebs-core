@@ -20,6 +20,16 @@ export { GATED_SHIP_SEQUENCE } from "./ship-sequence.js";
 export type { TeamEvents, TeamOptions, ViewUnavailable } from "./team.js";
 export { discloses } from "./team.js";
 export type {
+  MedianMovement,
+  SignalKey,
+  SignalsByEngineer,
+  SignalValue,
+  TeamJudgementOptions,
+  TeamJudgementSection,
+  TeamRepairAttribution,
+} from "./team-judgement.js";
+export { teamJudgement } from "./team-judgement.js";
+export type {
   AdoptionFunnel,
   ConnectorReuse,
   PracticeHeatmap,
