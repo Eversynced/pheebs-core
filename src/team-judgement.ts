@@ -3,7 +3,7 @@ import type { RepairAttribution } from "./repair-attribution.js";
 import { bySession, isoDay, type Timed, weekOf } from "./repertoire.js";
 import { buildLocalReport } from "./report.js";
 import { discloses, type TeamEvents, type TeamOptions, type ViewUnavailable } from "./team.js";
-import type { JudgementSignals } from "./types.js";
+import type { JudgementSignals, SignalReason } from "./types.js";
 
 export interface TeamJudgementOptions extends TeamOptions {
   /** Whole days, at least 1, as the developer's own report reads them. */
@@ -98,6 +98,14 @@ const KEYS = Object.keys(UNITS) as SignalKey[];
 const MIN_MEDIAN_VALUES = 3;
 const UNAVAILABLE: ViewUnavailable = { enabled: false, reason: "insufficient_data" };
 
+// A developer with labels but no repair-heavy session adds zeros, so a calm team answers zeros. One
+// with no gated label or no usage was not measured: they add nothing, cannot hide a withheld
+// developer who does, and a team of only them has no answer rather than a zero.
+const NOT_MEASURED: ReadonlySet<SignalReason | undefined> = new Set([
+  "needs_classifier_gate",
+  "no_usage",
+]);
+
 interface Developer {
   handle: string;
   withheld: boolean;
@@ -179,17 +187,12 @@ function medianMovement(
   return signals.length ? { enabled: true, signals } : UNAVAILABLE;
 }
 
-// A developer with labels but no repair-heavy session adds zeros, so a calm team answers zeros. One
-// with no gated label or no usage was not measured: they add nothing, cannot hide a withheld
-// developer who does, and a team of only them has no answer rather than a zero.
-const NOT_MEASURED = new Set(["needs_classifier_gate", "no_usage"]);
-
 function teamRepair(
   developers: Developer[],
   withheld: TeamOptions["withheld"],
 ): TeamRepairAttribution | ViewUnavailable {
   const adding = developers.filter(
-    (d) => !NOT_MEASURED.has(d.signals.unavailable.repair_attribution ?? ""),
+    (d) => !NOT_MEASURED.has(d.signals.unavailable.repair_attribution),
   );
   const handles = adding.map((d) => d.handle);
   if (handles.length === 0 || !discloses(withheld, handles)) return UNAVAILABLE;
