@@ -262,4 +262,24 @@ describe("teamJudgement", () => {
       reason: "insufficient_data",
     });
   });
+
+  it("answers no repair attribution when nobody's repairs could be read against a model", () => {
+    const noUsage = (id: string) =>
+      session(
+        id,
+        DAY,
+        prompt("task", "bounded"),
+        prompt("repair", "bounded"),
+        prompt("repair", "bounded"),
+        prompt("approval"),
+      );
+    const events = new Map([
+      ["al", noUsage("a1")],
+      ["bea", noUsage("b1")],
+    ]);
+    expect(teamJudgement(events, { ...base, withheld: nobody }).repair_attribution).toEqual({
+      enabled: false,
+      reason: "insufficient_data",
+    });
+  });
 });
