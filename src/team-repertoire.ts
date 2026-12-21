@@ -303,7 +303,6 @@ function repoStats(
   };
 }
 
-/** For each name `pick` finds in a row, the developers or repos it was found with. */
 function tally(
   cohort: Developer[],
   pick: (row: Row, developer: string) => [name: string, member: string] | undefined,
