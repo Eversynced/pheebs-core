@@ -107,6 +107,11 @@ export function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** The first UTC day of the trailing window that ends on `today`, today included. */
+export function windowStart(today: Date): string {
+  return isoDay(new Date(today.getTime() - (FULL_WINDOW_DAYS - 1) * 86_400_000));
+}
+
 // A version that does not parse is not known to carry the field, so it does not qualify. A
 // pre-release sorts below its release, as semver orders them.
 export function atLeast(version: string, min: string): boolean {
@@ -161,10 +166,10 @@ const BUILT_IN_AGENTS = new Set([
   "cursorguide",
 ]);
 
+export const isCustomAgent = (agent: string) => !BUILT_IN_AGENTS.has(agent.toLowerCase());
+
 const customAgents = (days: PracticeDay[]) =>
-  new Set(
-    days.flatMap((d) => [...d.or3_agents]).filter((a) => !BUILT_IN_AGENTS.has(a.toLowerCase())),
-  ).size >= 2;
+  new Set(days.flatMap((d) => [...d.or3_agents]).filter(isCustomAgent)).size >= 2;
 
 const all = (since: string): Record<Harness, Cell> => ({
   claude_code: { since },
@@ -172,7 +177,9 @@ const all = (since: string): Record<Harness, Cell> => ({
   codex: { since },
 });
 
-const PRACTICES: Record<string, Practice> = {
+export type PracticeId = keyof typeof PRACTICES;
+
+const PRACTICES = {
   MD1: {
     fired: distinct("md1_models"),
     blind: (days) => days.every((d) => d.md1_models.size === 0),
@@ -245,7 +252,22 @@ const PRACTICES: Record<string, Practice> = {
     fired: flag("or7"),
     cells: { claude_code: { since: "0.15.0" }, cursor: "n/a", codex: "n/a" },
   },
-};
+} satisfies Record<string, Practice>;
+
+export interface Client {
+  ai_tool: string;
+  version: string;
+}
+
+/** Whether any of these clients emits the field the practice reads. */
+export function reportable(id: PracticeId, clients: Iterable<Client>): boolean {
+  const cells: Record<string, Cell> = PRACTICES[id].cells;
+  return [...clients].some(({ ai_tool, version }) => {
+    // `ai_tool` comes from the row, so an inherited name such as `__proto__` must not read as a cell.
+    const cell = Object.hasOwn(cells, ai_tool) ? cells[ai_tool] : undefined;
+    return typeof cell === "object" && atLeast(version, cell.since);
+  });
+}
 
 // Context management has two anchors, each "where applicable": either one is enough to judge it,
 // and when both can be judged the stronger state is the one the engineer has shown. The compaction
@@ -548,9 +570,7 @@ function practiceStates(
   const weeks = [...new Set(days.map((d) => weekOf(d.day)))].sort().reverse();
   // Placement needs two active weeks. Below that every practice is a statement about the
   // measurement, never Unobserved, which would be a claim about the engineer.
-  if (weeks.length < 2) {
-    return Object.fromEntries(Object.keys(PRACTICES).map((id) => [id, "insufficient_data"]));
-  }
+  if (weeks.length < 2) return unplaced();
   const lastFour = weeks.slice(0, 4);
   const mix = [...new Set(days.map((d) => d.ai_tool))];
   const cutoff = isoDay(new Date(today.getTime() - FULL_WINDOW_DAYS * 86_400_000));
@@ -593,6 +613,15 @@ function practiceStates(
   return Object.fromEntries(Object.entries(PRACTICES).map(([id, p]) => [id, stateOf(id, p)]));
 }
 
+function unplaced(): Record<string, PracticeState> {
+  return Object.fromEntries(Object.keys(PRACTICES).map((id) => [id, "insufficient_data"]));
+}
+
+/** Every competency as it reads when placement cannot apply. */
+export function unplacedCompetencies(): Competency[] {
+  return competencyStates(unplaced());
+}
+
 function competencyStates(practices: Record<string, PracticeState>): Competency[] {
   return COMPETENCIES.map(({ name, anchors, stats }) => {
     const anchorStates = anchors
@@ -626,7 +655,7 @@ interface Window {
 
 // Rows that are not events, or carry no usable time, are skipped rather than guessed at.
 function readWindow(rows: unknown[], today: Date): Window {
-  const since = isoDay(new Date(today.getTime() - (FULL_WINDOW_DAYS - 1) * 86_400_000));
+  const since = windowStart(today);
 
   const timed: Timed[] = [];
   // Not windowed and not limited to sessions: a detector is observable from the first day a
