@@ -559,7 +559,9 @@ function practiceStates(
     const cells = mix.map((tool) =>
       windows && tool === "claude_code" && WINDOWS_UNVERIFIED.has(id)
         ? "unverified"
-        : practice.cells[tool as Harness],
+        : Object.hasOwn(practice.cells, tool)
+          ? practice.cells[tool as Harness]
+          : undefined,
     );
     // n/a only when every harness in the mix settles it so. A harness this table has no row for
     // is unknown, not unsupported.

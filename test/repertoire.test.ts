@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildLocalReport } from "../src/index.js";
 import { practiceStatesOf, repertoireSection } from "../src/repertoire.js";
 
 // A Monday, so the active weeks below start on 09-28, 10-05, 10-12 and 10-19. The window opens on
@@ -556,5 +557,14 @@ describe("practiceStatesOf", () => {
       ev(WEEKS[3], "subagent_spawned", { timestamp: "x" }),
     ];
     expect(practiceStatesOf(rows, TODAY).OR1).toBe("unobserved");
+  });
+});
+
+describe("a row value that names an inherited key", () => {
+  const reportFor = (ai_tool: string) =>
+    buildLocalReport(base(ai_tool), { days: 30, today: TODAY }).sections.repertoire;
+
+  it.each(["__proto__", "constructor"])("counts %s as an unknown harness", (ai_tool) => {
+    expect(reportFor(ai_tool)).toEqual(reportFor("not_a_harness"));
   });
 });
