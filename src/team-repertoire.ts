@@ -76,9 +76,10 @@ export function teamRepertoire(events: TeamEvents, options: TeamOptions): TeamRe
     const version = field(row, "version");
     if (version) clients.set(`${ai_tool}|${version}`, { ai_tool, version });
   }
+  const ran = [...clients.values()];
   const stats = {
-    ...reuseStats(active, options.withheld, [...clients.values()]),
-    ...connectorStats(cohort, active, options.withheld, [...clients.values()]),
+    ...reuseStats(active, options.withheld, ran),
+    ...connectorStats(cohort, active, options.withheld, ran),
     ...repoStats(cohort, options.withheld),
   };
 
@@ -159,18 +160,15 @@ function reuseStats(
 ): Pick<TeamStats, "skill_reuse" | "subagent_reuse"> {
   const present = active.map((d) => d.handle);
   if (!discloses(withheld, present)) return {};
-  const skills = new Map<string, Set<string>>();
-  const agents = new Map<string, Set<string>>();
-  for (const d of active) {
-    for (const row of d.rows.filter(inSession)) {
-      const command = field(row, "command_name");
-      if (command) addTo(skills, command, d.handle);
-      const agent = field(row, "agent_type");
-      if (field(row, "event") === "subagent_spawned" && agent && isCustomAgent(agent)) {
-        addTo(agents, agent, d.handle);
-      }
-    }
-  }
+  const skills = tally(active, (row, developer) => {
+    const command = inSession(row) ? field(row, "command_name") : undefined;
+    return command ? [command, developer] : undefined;
+  });
+  const agents = tally(active, (row, developer) => {
+    const agent = field(row, "agent_type");
+    const spawned = inSession(row) && field(row, "event") === "subagent_spawned";
+    return spawned && agent && isCustomAgent(agent) ? [agent, developer] : undefined;
+  });
   // Absent, never [], when no client the team ran emits the field: an empty list would read as none.
   return {
     ...(reportable("AR3", clients) && { skill_reuse: widest(skills, "engineers") }),
@@ -234,39 +232,35 @@ function connectorStats(
   withheld: TeamOptions["withheld"],
   clients: Clients,
 ): Pick<TeamStats, "connectors"> {
-  const callers = cohort.filter((d) => d.rows.some((row) => mcpCall(row)));
-  const population = new Set([...active, ...callers].map((d) => d.handle));
+  const calls = (verbs: (verb: string) => boolean) =>
+    tally(cohort, (row, developer) => {
+      const call = mcpCall(row);
+      return call && verbs(call.verb) ? [connectorName(call.server), developer] : undefined;
+    });
+  const used = calls(() => true);
+  const reads = calls(isRead);
+  const writes = calls((verb) => verb !== "" && !isRead(verb));
+  const callers = [...used.values()].flatMap((developers) => [...developers]);
+  const population = new Set([...active.map((d) => d.handle), ...callers]);
   if (!reportable("MC1", clients) || !discloses(withheld, population)) return {};
 
-  const used = new Map<string, { developers: Set<string>; reads: boolean; writes: boolean }>();
-  for (const d of callers) {
-    for (const row of d.rows) {
-      const call = mcpCall(row);
-      if (!call) continue;
-      const name = connectorName(call.server);
-      const entry = used.get(name) ?? { developers: new Set(), reads: false, writes: false };
-      used.set(name, entry);
-      entry.developers.add(d.handle);
-      const read = isRead(call.verb);
-      entry.reads ||= read;
-      entry.writes ||= !read && call.verb !== "";
-    }
-  }
-  const byConnector = new Map([...used].map(([name, e]) => [name, e.developers]));
   return {
-    connectors: widest(byConnector, "engineers").map(({ name, engineers }) => {
-      const { reads, writes } = used.get(name) as { reads: boolean; writes: boolean };
-      return { name, engineers, ...((reads || writes) && { reads, writes }) };
+    connectors: widest(used, "engineers").map(({ name, engineers }) => {
+      const read = reads.has(name);
+      const write = writes.has(name);
+      return { name, engineers, ...((read || write) && { reads: read, writes: write }) };
     }),
   };
 }
+
+const MCP_CONFIG = "MCP config";
 
 const ARTIFACT_NAMES = new Map([
   ["claude_skills", "Skills"],
   ["codex_skills", "Skills"],
   ["cursor_commands", "Slash commands"],
   ["claude_agents", "Sub-agents"],
-  ["mcp_config", "MCP config"],
+  ["mcp_config", MCP_CONFIG],
   ["context_file", "Context files"],
   ["claude_md", "Context files"],
   ["eval_harness", "Eval harness"],
@@ -278,45 +272,53 @@ const ARTIFACT_NAMES = new Map([
 const isRepo = (codebase: string) =>
   codebase !== "" && codebase !== "unknown" && !codebase.startsWith("local/");
 
+const codebaseOf = (row: Row) => field(row, "codebase") ?? "";
+
 function repoStats(
   cohort: Developer[],
   withheld: TeamOptions["withheld"],
 ): Pick<TeamStats, "repos" | "artifact_types" | "mcp_repos_in_use"> {
   const repos = new Set(
-    cohort.flatMap((d) => d.rows.filter(inSession).map((row) => field(row, "codebase") ?? "")),
+    cohort.flatMap((d) => d.rows.filter(inSession).map(codebaseOf)).filter(isRepo),
   );
-  for (const codebase of repos) if (!isRepo(codebase)) repos.delete(codebase);
-  const onRepo = (row: Row) => repos.has(field(row, "codebase") ?? "");
+  const onRepo = (row: Row) => repos.has(codebaseOf(row));
   const population = cohort.filter((d) => d.rows.some(onRepo)).map((d) => d.handle);
   if (repos.size === 0 || !discloses(withheld, population)) return {};
 
-  const artifacts = new Map<string, Set<string>>();
-  const configured = new Set<string>();
-  const callers = new Map<string, Set<string>>();
-  for (const d of cohort) {
-    for (const row of d.rows.filter(onRepo)) {
-      const codebase = field(row, "codebase") as string;
-      const type = field(row, "artifact_type");
-      if (field(row, "event") === "artifact_found" && type) {
-        addTo(artifacts, ARTIFACT_NAMES.get(type) ?? type, codebase);
-        if (type === "mcp_config") configured.add(codebase);
-      }
-      if (mcpCall(row)) addTo(callers, codebase, d.handle);
-    }
-  }
+  const artifacts = tally(cohort, (row) => {
+    const type = field(row, "event") === "artifact_found" ? field(row, "artifact_type") : undefined;
+    return type && onRepo(row) ? [ARTIFACT_NAMES.get(type) ?? type, codebaseOf(row)] : undefined;
+  });
+  const callers = tally(cohort, (row, developer) =>
+    onRepo(row) && mcpCall(row) ? [codebaseOf(row), developer] : undefined,
+  );
   const artifact_types = widest(artifacts, "repos");
-  const inUse = [...configured].filter((repo) => (callers.get(repo)?.size ?? 0) >= 2);
+  const configured = [...(artifacts.get(MCP_CONFIG) ?? [])];
   return {
     repos: repos.size,
     artifact_types,
-    ...(artifact_types.length > 0 && { mcp_repos_in_use: inUse.length }),
+    ...(artifact_types.length > 0 && {
+      mcp_repos_in_use: configured.filter((repo) => (callers.get(repo)?.size ?? 0) >= 2).length,
+    }),
   };
 }
 
-function addTo(map: Map<string, Set<string>>, key: string, member: string): void {
-  const set = map.get(key);
-  if (set) set.add(member);
-  else map.set(key, new Set([member]));
+/** For each name `pick` finds in a row, the developers or repos it was found with. */
+function tally(
+  cohort: Developer[],
+  pick: (row: Row, developer: string) => [name: string, member: string] | undefined,
+): Map<string, Set<string>> {
+  const found = new Map<string, Set<string>>();
+  for (const d of cohort) {
+    for (const row of d.rows) {
+      const hit = pick(row, d.handle);
+      if (!hit) continue;
+      const members = found.get(hit[0]);
+      if (members) members.add(hit[1]);
+      else found.set(hit[0], new Set([hit[1]]));
+    }
+  }
+  return found;
 }
 
 const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
