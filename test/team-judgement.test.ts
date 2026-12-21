@@ -238,4 +238,28 @@ describe("teamJudgement", () => {
     const section = teamJudgement(new Map(Object.entries(rows)), { ...base, withheld: nobody });
     expect(section.repair_attribution).toMatchObject({ enabled: true, unread });
   });
+
+  it("withholds repair attribution when one withheld developer adds to it and another has no model usage", () => {
+    const noUsage = session(
+      "d1",
+      DAY,
+      prompt("task", "bounded"),
+      prompt("repair", "bounded"),
+      prompt("repair", "bounded"),
+      prompt("approval"),
+    );
+    expect(repairAttribution(noUsage, base)).toEqual({ reason: "no_usage" });
+    const events = new Map([
+      ["al", repairHeavy("a1")],
+      ["bea", repairHeavy("b1")],
+      ["cy", repairHeavy("c1")],
+      ["di", noUsage],
+    ]);
+    expect(
+      teamJudgement(events, { ...base, withheld: only("cy", "di") }).repair_attribution,
+    ).toEqual({
+      enabled: false,
+      reason: "insufficient_data",
+    });
+  });
 });
