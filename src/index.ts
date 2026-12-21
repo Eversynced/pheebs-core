@@ -17,6 +17,16 @@ export type { RepairAttribution, RepairReading } from "./repair-attribution.js";
 export { repairAttribution } from "./repair-attribution.js";
 export { buildLocalReport, REPORT_SCHEMA_VERSION } from "./report.js";
 export { GATED_SHIP_SEQUENCE } from "./ship-sequence.js";
+export type {
+  MedianMovement,
+  SignalKey,
+  SignalsByEngineer,
+  SignalValue,
+  TeamJudgementOptions,
+  TeamJudgementSection,
+  TeamRepairAttribution,
+} from "./team-judgement.js";
+export { teamJudgement } from "./team-judgement.js";
 export type { ModelTokens, TokensSection } from "./tokens.js";
 export { tokensSection } from "./tokens.js";
 export type {

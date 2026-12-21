@@ -1,0 +1,207 @@
+import { timedRows } from "./judgement.js";
+import type { RepairAttribution } from "./repair-attribution.js";
+import { bySession, isoDay, type Timed, weekOf } from "./repertoire.js";
+import { buildLocalReport } from "./report.js";
+import { discloses, type TeamEvents, type TeamOptions, type ViewUnavailable } from "./team.js";
+import type { JudgementSignals } from "./types.js";
+
+export interface TeamJudgementOptions extends TeamOptions {
+  /** Whole days, at least 1, as the developer's own report reads them. */
+  days: number;
+  /** Classifier versions whose labels count. The caller owns the list. */
+  gatedClassifiers: ReadonlySet<string>;
+}
+
+/** The five columns of signals by engineer and the lines of median movement, in this order. */
+export type SignalKey =
+  | "verification_coverage"
+  | "pushback_rate"
+  | "refinement_to_repair"
+  | "wholesale_accept"
+  | "model_fit";
+
+export interface SignalValue {
+  key: SignalKey;
+  value: number;
+}
+
+/**
+ * Named developers as rows, the median last. A withheld developer is neither a row nor in the
+ * median; `engineers_withheld` counts the withheld ones who had a session in the window.
+ */
+export interface SignalsByEngineer {
+  enabled: true;
+  signals: { key: SignalKey; unit: "share" | "ratio" }[];
+  engineers: { developer: string; signals: SignalValue[] }[];
+  /** Only keys with at least three named values; empty, never zeros, when none has. */
+  median: SignalValue[];
+  engineers_named: number;
+  engineers_withheld: number;
+}
+
+/** Weekly team medians per signal; a week with fewer than three named values is skipped. */
+export interface MedianMovement {
+  enabled: true;
+  signals: { key: SignalKey; unit: "share" | "ratio"; trend: number[] }[];
+}
+
+/** Every developer's own repair attribution, summed across the team, withheld ones included. */
+export type TeamRepairAttribution = { enabled: true } & RepairAttribution;
+
+export interface TeamJudgementSection {
+  enabled: true;
+  signals_by_engineer: SignalsByEngineer | ViewUnavailable;
+  median_movement: MedianMovement | ViewUnavailable;
+  repair_attribution: TeamRepairAttribution | ViewUnavailable;
+}
+
+/**
+ * The team's `judgement_signals` section over `days`, each developer read by the same rules as
+ * their own report. Consent is the caller's: call this only for a team whose prompts may be read.
+ */
+export function teamJudgement(
+  events: TeamEvents,
+  options: TeamJudgementOptions,
+): TeamJudgementSection {
+  const { days, today, gatedClassifiers, withheld } = options;
+  const report = { days, today, gatedClassifiers };
+  const since = isoDay(new Date(today.getTime() - days * 86_400_000));
+  const developers = [...events.keys()].sort(byHandle).map((handle): Developer => {
+    const rows = events.get(handle) ?? [];
+    return {
+      handle,
+      withheld: withheld(handle),
+      signals: buildLocalReport(rows, report).sections.judgement_signals,
+      sessions: bySession(timedRows(rows)).filter((s) => endDay(s) >= since),
+    };
+  });
+  return {
+    enabled: true,
+    signals_by_engineer: signalsByEngineer(developers),
+    median_movement: medianMovement(
+      developers.filter((d) => !d.withheld),
+      report,
+    ),
+    repair_attribution: teamRepair(developers, withheld),
+  };
+}
+
+const UNITS = {
+  verification_coverage: "share",
+  pushback_rate: "share",
+  refinement_to_repair: "ratio",
+  wholesale_accept: "share",
+  model_fit: "share",
+} as const satisfies Record<SignalKey, "share" | "ratio">;
+const KEYS = Object.keys(UNITS) as SignalKey[];
+
+const MIN_MEDIAN_VALUES = 3;
+const UNAVAILABLE: ViewUnavailable = { enabled: false, reason: "insufficient_data" };
+
+interface Developer {
+  handle: string;
+  withheld: boolean;
+  signals: JudgementSignals;
+  /** Sessions that ended in the window, each in time order. */
+  sessions: Timed[][];
+}
+
+// Code-unit order, so the same handles sort the same under every locale.
+const byHandle = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+// Sessions are sorted by time, so the last event carries the day the developer's own report dates the session by.
+const endDay = (session: Timed[]): string => session[session.length - 1].day;
+
+function cellsOf(signals: JudgementSignals): SignalValue[] {
+  return KEYS.flatMap((key) => {
+    const value = signals[key]?.value;
+    return value === undefined ? [] : [{ key, value }];
+  });
+}
+
+function median(values: number[]): number | undefined {
+  if (values.length < MIN_MEDIAN_VALUES) return undefined;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function medians(rows: SignalValue[][]): SignalValue[] {
+  return KEYS.flatMap((key) => {
+    const value = median(
+      rows.flatMap((row) => row.filter((c) => c.key === key).map((c) => c.value)),
+    );
+    return value === undefined ? [] : [{ key, value }];
+  });
+}
+
+function signalsByEngineer(developers: Developer[]): SignalsByEngineer | ViewUnavailable {
+  const engineers = developers
+    .filter((d) => !d.withheld)
+    .map((d) => ({ developer: d.handle, signals: cellsOf(d.signals) }))
+    .filter((e) => e.signals.length > 0);
+  if (engineers.length === 0) return UNAVAILABLE;
+  return {
+    enabled: true,
+    signals: KEYS.map((key) => ({ key, unit: UNITS[key] })),
+    engineers,
+    median: medians(engineers.map((e) => e.signals)),
+    engineers_named: engineers.length,
+    engineers_withheld: developers.filter((d) => d.withheld && d.sessions.length > 0).length,
+  };
+}
+
+function medianMovement(
+  named: Developer[],
+  report: Pick<TeamJudgementOptions, "days" | "today" | "gatedClassifiers">,
+): MedianMovement | ViewUnavailable {
+  const weeks = new Map<string, SignalValue[][]>();
+  for (const { sessions } of named) {
+    const byWeek = new Map<string, Timed[]>();
+    for (const s of sessions) {
+      const week = weekOf(endDay(s));
+      byWeek.set(week, [...(byWeek.get(week) ?? []), ...s]);
+    }
+    for (const [week, events] of byWeek) {
+      const rows = events.map((t) => t.row);
+      const cells = cellsOf(buildLocalReport(rows, report).sections.judgement_signals);
+      weeks.set(week, [...(weeks.get(week) ?? []), cells]);
+    }
+  }
+  const weekly = [...weeks.keys()].sort().map((week) => medians(weeks.get(week) ?? []));
+  const signals = KEYS.flatMap((key) => {
+    const trend = weekly.flatMap((m) => m.filter((c) => c.key === key).map((c) => c.value));
+    return trend.length ? [{ key, unit: UNITS[key], trend }] : [];
+  });
+  return signals.length ? { enabled: true, signals } : UNAVAILABLE;
+}
+
+// A developer with no gated label in the window had nothing to attribute; one with labels but no
+// repair-heavy session adds zeros, so a calm team answers zeros rather than nothing.
+function teamRepair(
+  developers: Developer[],
+  withheld: TeamOptions["withheld"],
+): TeamRepairAttribution | ViewUnavailable {
+  const labeled = developers.filter(
+    (d) => d.signals.unavailable.repair_attribution !== "needs_classifier_gate",
+  );
+  const handles = labeled.map((d) => d.handle);
+  if (handles.length === 0 || !discloses(withheld, handles)) return UNAVAILABLE;
+  const total: RepairAttribution = {
+    sessions: 0,
+    split: { context: 0, model: 0, task_difficulty: 0 },
+    unread: 0,
+    with_unlabeled: 0,
+  };
+  for (const { signals } of labeled) {
+    const own = signals.repair_attribution;
+    if (!own) continue;
+    total.sessions += own.sessions;
+    total.split.context += own.split.context;
+    total.split.model += own.split.model;
+    total.split.task_difficulty += own.split.task_difficulty;
+    total.unread += own.unread;
+    total.with_unlabeled += own.with_unlabeled;
+  }
+  return { enabled: true, ...total };
+}
