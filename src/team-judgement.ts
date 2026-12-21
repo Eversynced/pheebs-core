@@ -148,20 +148,24 @@ function signalsByEngineer(developers: Developer[]): SignalsByEngineer | ViewUna
   };
 }
 
+function byWeek(sessions: Timed[][]): Map<string, Timed[]> {
+  const weeks = new Map<string, Timed[]>();
+  for (const s of sessions) {
+    const week = weekOf(endDay(s));
+    const events = weeks.get(week);
+    if (events) events.push(...s);
+    else weeks.set(week, [...s]);
+  }
+  return weeks;
+}
+
 function medianMovement(
   named: Developer[],
   report: Pick<TeamJudgementOptions, "days" | "today" | "gatedClassifiers">,
 ): MedianMovement | ViewUnavailable {
   const weeks = new Map<string, SignalValue[][]>();
   for (const { sessions } of named) {
-    const byWeek = new Map<string, Timed[]>();
-    for (const s of sessions) {
-      const week = weekOf(endDay(s));
-      const events = byWeek.get(week);
-      if (events) events.push(...s);
-      else byWeek.set(week, [...s]);
-    }
-    for (const [week, events] of byWeek) {
+    for (const [week, events] of byWeek(sessions)) {
       const rows = events.map((t) => t.row);
       const cells = cellsOf(buildLocalReport(rows, report).sections.judgement_signals);
       weeks.set(week, [...(weeks.get(week) ?? []), cells]);
