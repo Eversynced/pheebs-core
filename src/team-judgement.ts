@@ -157,7 +157,9 @@ function medianMovement(
     const byWeek = new Map<string, Timed[]>();
     for (const s of sessions) {
       const week = weekOf(endDay(s));
-      byWeek.set(week, [...(byWeek.get(week) ?? []), ...s]);
+      const events = byWeek.get(week);
+      if (events) events.push(...s);
+      else byWeek.set(week, [...s]);
     }
     for (const [week, events] of byWeek) {
       const rows = events.map((t) => t.row);
