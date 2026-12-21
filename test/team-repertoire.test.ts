@@ -199,6 +199,30 @@ describe("teamRepertoire", () => {
     });
   });
 
+  it("marks a connector called only through read verbs as reads, and one with no verb as neither", () => {
+    const call = (tool_name: string, fields: Fields = {}) =>
+      ev(WEEKS[3], "tool_use_completed", { tool_name, ...fields });
+    const events = new Map([
+      [
+        "al",
+        [
+          ...active(),
+          call("mcp__grafana__queryPrometheusLogs"),
+          call("mcp__claude_ai_Notion__getHTTPPage"),
+          call("mcp__acme_db-2__"),
+        ],
+      ],
+      ["bea", [...active(), call("search_issues", { mcp_server_name: "grafana-cloud" })]],
+    ]);
+    const section = teamRepertoire(events, { today: TODAY, withheld: nobodyWithheld });
+    if (!section.enabled || !section.team_stats.enabled) throw new Error("expected team stats");
+    expect(section.team_stats.connectors).toEqual([
+      { name: "Grafana", engineers: 2, reads: true, writes: false },
+      { name: "Acme Db 2", engineers: 1 },
+      { name: "Notion", engineers: 1, reads: true, writes: false },
+    ]);
+  });
+
   it("leaves skill reuse out, rather than empty, when no harness the team ran can report it", () => {
     const codex = { ai_tool: "codex" };
     const events = new Map([
