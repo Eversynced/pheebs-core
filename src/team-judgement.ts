@@ -66,7 +66,7 @@ export function teamJudgement(
   const { days, today, gatedClassifiers, withheld } = options;
   const report = { days, today, gatedClassifiers };
   const since = isoDay(new Date(today.getTime() - days * 86_400_000));
-  const developers = [...events.keys()].sort(byHandle).map((handle): Developer => {
+  const developers = [...events.keys()].sort().map((handle): Developer => {
     const rows = events.get(handle) ?? [];
     return {
       handle,
@@ -106,10 +106,7 @@ interface Developer {
   sessions: Timed[][];
 }
 
-// Code-unit order, so the same handles sort the same under every locale.
-const byHandle = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-
-// Sessions are sorted by time, so the last event carries the day the developer's own report dates the session by.
+// The day a developer's own report dates a session by; sessions are sorted by time.
 const endDay = (session: Timed[]): string => session[session.length - 1].day;
 
 function cellsOf(signals: JudgementSignals): SignalValue[] {
