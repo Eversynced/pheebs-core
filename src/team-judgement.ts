@@ -179,19 +179,20 @@ function medianMovement(
   return signals.length ? { enabled: true, signals } : UNAVAILABLE;
 }
 
-// A developer with no gated label in the window had nothing to attribute; one with labels but no
-// repair-heavy session adds zeros, so a calm team answers zeros rather than nothing. One with no
-// usage adds nothing, so they cannot hide a withheld developer who does add to the sum.
+// A developer with labels but no repair-heavy session adds zeros, so a calm team answers zeros. One
+// with no gated label or no usage was not measured: they add nothing, cannot hide a withheld
+// developer who does, and a team of only them has no answer rather than a zero.
+const NOT_MEASURED = new Set(["needs_classifier_gate", "no_usage"]);
+
 function teamRepair(
   developers: Developer[],
   withheld: TeamOptions["withheld"],
 ): TeamRepairAttribution | ViewUnavailable {
-  const labeled = developers.filter(
-    (d) => d.signals.unavailable.repair_attribution !== "needs_classifier_gate",
+  const adding = developers.filter(
+    (d) => !NOT_MEASURED.has(d.signals.unavailable.repair_attribution ?? ""),
   );
-  const adding = labeled.filter((d) => d.signals.unavailable.repair_attribution !== "no_usage");
   const handles = adding.map((d) => d.handle);
-  if (labeled.length === 0 || !discloses(withheld, handles)) return UNAVAILABLE;
+  if (handles.length === 0 || !discloses(withheld, handles)) return UNAVAILABLE;
   const total: RepairAttribution = {
     sessions: 0,
     split: { context: 0, model: 0, task_difficulty: 0 },
