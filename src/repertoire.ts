@@ -109,7 +109,7 @@ export function isoDay(date: Date): string {
 
 // A version that does not parse is not known to carry the field, so it does not qualify. A
 // pre-release sorts below its release, as semver orders them.
-function atLeast(version: string, min: string): boolean {
+export function atLeast(version: string, min: string): boolean {
   const parse = (v: string) => {
     const m = /^v?(\d+)\.(\d+)\.(\d+)(-.+)?$/.exec(v.trim());
     return m ? { core: [Number(m[1]), Number(m[2]), Number(m[3])], pre: Boolean(m[4]) } : undefined;

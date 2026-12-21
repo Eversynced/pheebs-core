@@ -5,7 +5,7 @@ import { repairAttribution } from "./repair-attribution.js";
 import { repertoireSection } from "./repertoire.js";
 import { tokensSection } from "./tokens.js";
 import type { JudgementSignals, LocalReport, ReportOptions, SignalName } from "./types.js";
-import { verificationCoverage } from "./verification.js";
+import { reviewPass, verificationCoverage } from "./verification.js";
 
 /**
  * Bumped with `x-schema-version` in schema/local-report.schema.json when a key of the report is
@@ -42,7 +42,10 @@ export function buildLocalReport(
     sections: {
       repertoire: repertoireSection(rows, today, windows),
       judgement_signals: judgementSignals({
-        verification_coverage: verificationCoverage(rows, days, today, gatedClassifiers),
+        verification_coverage: withReviewPass(
+          verificationCoverage(rows, days, today, gatedClassifiers),
+          reviewPass(rows, days, today),
+        ),
         ...judged,
       }),
       tokens: tokensSection(rows, days, today),
@@ -58,6 +61,14 @@ function withPrices(
 ) {
   if (!prices || "reason" in fit) return fit;
   return { ...fit, priced: pricedFit(rows, { ...options, prices }) };
+}
+
+function withReviewPass(
+  coverage: ReturnType<typeof verificationCoverage>,
+  review: ReturnType<typeof reviewPass>,
+) {
+  if ("reason" in coverage || !review) return coverage;
+  return { ...coverage, review_pass: review };
 }
 
 function judgementSignals(results: Record<SignalName, object>): JudgementSignals {

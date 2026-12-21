@@ -1,5 +1,6 @@
 import { isLabeled } from "./judgement.js";
 import {
+  atLeast,
   bySession,
   field,
   inSession,
@@ -10,6 +11,7 @@ import {
   VERIFY_INTENTS,
   weekOf,
 } from "./repertoire.js";
+import type { ReviewPass } from "./types.js";
 
 export type Coverage =
   | { value: number; unit: "share"; trend?: number[] }
@@ -19,6 +21,18 @@ interface Session {
   day: string;
   edited: boolean;
   verified: boolean;
+  reviewed: boolean;
+  recordsRole: boolean;
+}
+
+// The first client to record a sub-agent's role, on every harness. A session from an earlier one,
+// or with no version on any row, could not have shown a review, so it is left out of the review
+// pass rather than read as unreviewed.
+const ROLE_SINCE = "0.8.0";
+
+function recordsRole(events: Timed[]): boolean {
+  const versions = events.flatMap(({ row }) => field(row, "version") || []);
+  return versions.length > 0 && versions.every((v) => atLeast(v, ROLE_SINCE));
 }
 
 function asksForCheck(row: Row, gated: ReadonlySet<string>): boolean {
@@ -26,20 +40,51 @@ function asksForCheck(row: Row, gated: ReadonlySet<string>): boolean {
 }
 
 function sessionOf(events: Timed[], gated: ReadonlySet<string>): Session {
-  const session: Session = { day: "", edited: false, verified: false };
+  const session: Session = {
+    day: "",
+    edited: false,
+    verified: false,
+    reviewed: false,
+    recordsRole: recordsRole(events),
+  };
   for (const { row, day } of events) {
-    const event = field(row, "event");
-    const intent = field(row, "tool_intent");
     if (day > session.day) session.day = day;
-    // Only what followed an edit: a check before any change verified nothing the AI wrote.
-    if (session.edited) {
-      if (TOOL_OUTCOMES.has(event ?? "") && VERIFY_INTENTS.has(intent ?? ""))
-        session.verified = true;
-      if (event === "prompt_submitted" && asksForCheck(row, gated)) session.verified = true;
-    }
-    if (event === "tool_use_completed" && intent === "edit") session.edited = true;
+    // Only what followed an edit: a check or a review before any change saw nothing the AI wrote.
+    if (session.edited) markFollowUp(session, row, gated);
+    if (field(row, "event") === "tool_use_completed" && field(row, "tool_intent") === "edit")
+      session.edited = true;
   }
   return session;
+}
+
+function markFollowUp(session: Session, row: Row, gated: ReadonlySet<string>): void {
+  const event = field(row, "event");
+  if (TOOL_OUTCOMES.has(event ?? "") && VERIFY_INTENTS.has(field(row, "tool_intent") ?? ""))
+    session.verified = true;
+  if (event === "prompt_submitted" && asksForCheck(row, gated)) session.verified = true;
+  if (event === "subagent_spawned" && field(row, "role") === "review") session.reviewed = true;
+}
+
+// A session belongs to the day it ended on, and it is read whole, even where it began earlier.
+function editedSessions(
+  rows: unknown[],
+  days: number,
+  today: Date,
+  gated: ReadonlySet<string>,
+): Session[] {
+  const since = isoDay(new Date(today.getTime() - days * 86_400_000));
+
+  const timed: Timed[] = [];
+  for (const value of rows) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
+    const row = value as Row;
+    const at = Date.parse(field(row, "timestamp") ?? "");
+    if (Number.isFinite(at) && inSession(row)) timed.push({ row, at, day: isoDay(new Date(at)) });
+  }
+
+  return bySession(timed)
+    .map((events) => sessionOf(events, gated))
+    .filter((s) => s.edited && s.day >= since);
 }
 
 /**
@@ -58,20 +103,7 @@ export function verificationCoverage(
   today: Date,
   gated: ReadonlySet<string>,
 ): Coverage {
-  const since = isoDay(new Date(today.getTime() - days * 86_400_000));
-
-  const timed: Timed[] = [];
-  for (const value of rows) {
-    if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
-    const row = value as Row;
-    const at = Date.parse(field(row, "timestamp") ?? "");
-    if (Number.isFinite(at) && inSession(row)) timed.push({ row, at, day: isoDay(new Date(at)) });
-  }
-
-  // A session belongs to the day it ended on, and it is read whole, even where it began earlier.
-  const edited = bySession(timed)
-    .map((events) => sessionOf(events, gated))
-    .filter((s) => s.edited && s.day >= since);
+  const edited = editedSessions(rows, days, today, gated);
   if (edited.length === 0) return { reason: "insufficient_data" };
 
   const share = (of: Session[]) => of.filter((s) => s.verified).length / of.length;
@@ -80,4 +112,15 @@ export function verificationCoverage(
   const trend = [...weeks.keys()].sort().map((w) => share(weeks.get(w) as Session[]));
 
   return { value: share(edited), unit: "share", ...(trend.length >= 2 && { trend }) };
+}
+
+/**
+ * Of the same edited sessions, those from a client that records a sub-agent's role, and how many
+ * of them ran a review sub-agent after an edit, credited only to the session the review ran in.
+ * Undefined when there are none, never 0 of 0.
+ */
+export function reviewPass(rows: unknown[], days: number, today: Date): ReviewPass | undefined {
+  const edited = editedSessions(rows, days, today, new Set()).filter((s) => s.recordsRole);
+  if (edited.length === 0) return undefined;
+  return { sessions: edited.length, reviewed: edited.filter((s) => s.reviewed).length };
 }
