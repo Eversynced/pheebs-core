@@ -254,14 +254,17 @@ const PRACTICES = {
   },
 } satisfies Record<string, Practice>;
 
+export interface Client {
+  ai_tool: string;
+  version: string;
+}
+
 /** Whether any of these clients emits the field the practice reads. */
-export function reportable(
-  id: PracticeId,
-  clients: Iterable<{ ai_tool: string; version: string }>,
-): boolean {
+export function reportable(id: PracticeId, clients: Iterable<Client>): boolean {
   const cells: Record<string, Cell> = PRACTICES[id].cells;
   return [...clients].some(({ ai_tool, version }) => {
-    const cell = cells[ai_tool];
+    // `ai_tool` comes from the row, so an inherited name such as `__proto__` must not read as a cell.
+    const cell = Object.hasOwn(cells, ai_tool) ? cells[ai_tool] : undefined;
     return typeof cell === "object" && atLeast(version, cell.since);
   });
 }
@@ -610,8 +613,9 @@ function practiceStates(
   return Object.fromEntries(Object.entries(PRACTICES).map(([id, p]) => [id, stateOf(id, p)]));
 }
 
-const unplaced = (): Record<string, PracticeState> =>
-  Object.fromEntries(Object.keys(PRACTICES).map((id) => [id, "insufficient_data"]));
+function unplaced(): Record<string, PracticeState> {
+  return Object.fromEntries(Object.keys(PRACTICES).map((id) => [id, "insufficient_data"]));
+}
 
 /** Every competency as it reads when placement cannot apply. */
 export function unplacedCompetencies(): Competency[] {

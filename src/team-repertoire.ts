@@ -1,4 +1,5 @@
 import {
+  type Client,
   type Competency,
   type CompetencyState,
   field,
@@ -70,16 +71,16 @@ export function teamRepertoire(events: TeamEvents, options: TeamOptions): TeamRe
   const active = cohort.filter((d) => d.active);
   if (active.length === 0) return unavailable();
 
-  const clients = new Map<string, { ai_tool: string; version: string }>();
+  const clients = new Map<string, Client>();
   for (const row of active.flatMap((d) => d.rows.filter(inSession))) {
     const ai_tool = field(row, "ai_tool") ?? "";
     const version = field(row, "version");
     if (version) clients.set(`${ai_tool}|${version}`, { ai_tool, version });
   }
-  const ran = [...clients.values()];
+  const teamClients = [...clients.values()];
   const stats = {
-    ...reuseStats(active, options.withheld, ran),
-    ...connectorStats(cohort, active, options.withheld, ran),
+    ...reuseStats(active, options.withheld, teamClients),
+    ...connectorStats(cohort, active, options.withheld, teamClients),
     ...repoStats(cohort, options.withheld),
   };
 
@@ -151,12 +152,10 @@ function practiceHeatmap(cohort: Developer[]): PracticeHeatmap | ViewUnavailable
   };
 }
 
-type Clients = { ai_tool: string; version: string }[];
-
 function reuseStats(
   active: Developer[],
   withheld: TeamOptions["withheld"],
-  clients: Clients,
+  clients: Client[],
 ): Pick<TeamStats, "skill_reuse" | "subagent_reuse"> {
   const present = active.map((d) => d.handle);
   if (!discloses(withheld, present)) return {};
@@ -176,12 +175,13 @@ function reuseStats(
   };
 }
 
-function mcpCall(row: Row): { server: string; verb: string } | undefined {
+// A server whose name folds to nothing has no name to report it under, so it is not counted.
+function mcpCall(row: Row): { connector: string; verb: string } | undefined {
   const tool = field(row, "tool_name") ?? "";
   const parts = tool.startsWith("mcp__") ? tool.split("__") : undefined;
-  const server = field(row, "mcp_server_name") || parts?.[1];
-  if (!server) return undefined;
-  return { server, verb: parts ? (parts[2] ?? "") : tool };
+  const connector = connectorName(field(row, "mcp_server_name") || parts?.[1] || "");
+  if (!connector) return undefined;
+  return { connector, verb: parts ? (parts[2] ?? "") : tool };
 }
 
 const CONNECTORS: [RegExp, string][] = [
@@ -214,6 +214,7 @@ function connectorName(server: string): string {
   return words.map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(" ");
 }
 
+// Verbs that only look, so a connector called through nothing else is used read-only.
 const READS =
   /(?:^|_)(?:get|list|read|search|fetch|view|query|queries|screenshot|console_log|report|eval|evaluate|crashlytics)(?:e?s)?(?:_|$)/;
 
@@ -230,12 +231,12 @@ function connectorStats(
   cohort: Developer[],
   active: Developer[],
   withheld: TeamOptions["withheld"],
-  clients: Clients,
+  clients: Client[],
 ): Pick<TeamStats, "connectors"> {
   const calls = (verbs: (verb: string) => boolean) =>
     tally(cohort, (row, developer) => {
       const call = mcpCall(row);
-      return call && verbs(call.verb) ? [connectorName(call.server), developer] : undefined;
+      return call && verbs(call.verb) ? [call.connector, developer] : undefined;
     });
   const used = calls(() => true);
   const reads = calls(isRead);
@@ -253,14 +254,12 @@ function connectorStats(
   };
 }
 
-const MCP_CONFIG = "MCP config";
-
 const ARTIFACT_NAMES = new Map([
   ["claude_skills", "Skills"],
   ["codex_skills", "Skills"],
   ["cursor_commands", "Slash commands"],
   ["claude_agents", "Sub-agents"],
-  ["mcp_config", MCP_CONFIG],
+  ["mcp_config", "MCP config"],
   ["context_file", "Context files"],
   ["claude_md", "Context files"],
   ["eval_harness", "Eval harness"],
@@ -285,15 +284,20 @@ function repoStats(
   const population = cohort.filter((d) => d.rows.some(onRepo)).map((d) => d.handle);
   if (repos.size === 0 || !discloses(withheld, population)) return {};
 
-  const artifacts = tally(cohort, (row) => {
+  const byType = tally(cohort, (row) => {
     const type = field(row, "event") === "artifact_found" ? field(row, "artifact_type") : undefined;
-    return type && onRepo(row) ? [ARTIFACT_NAMES.get(type) ?? type, codebaseOf(row)] : undefined;
+    return type && onRepo(row) ? [type, codebaseOf(row)] : undefined;
   });
+  const artifacts = new Map<string, Set<string>>();
+  for (const [type, found] of byType) {
+    const name = ARTIFACT_NAMES.get(type) ?? type;
+    artifacts.set(name, new Set([...(artifacts.get(name) ?? []), ...found]));
+  }
   const callers = tally(cohort, (row, developer) =>
     onRepo(row) && mcpCall(row) ? [codebaseOf(row), developer] : undefined,
   );
   const artifact_types = widest(artifacts, "repos");
-  const configured = [...(artifacts.get(MCP_CONFIG) ?? [])];
+  const configured = [...(byType.get("mcp_config") ?? [])];
   return {
     repos: repos.size,
     artifact_types,

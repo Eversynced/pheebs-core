@@ -199,7 +199,7 @@ describe("teamRepertoire", () => {
     });
   });
 
-  it("marks a connector called only through read verbs as reads, and one with no verb as neither", () => {
+  it("marks a connector called only through read verbs as reads, one with no verb as neither, and skips one with no name", () => {
     const call = (tool_name: string, fields: Fields = {}) =>
       ev(WEEKS[3], "tool_use_completed", { tool_name, ...fields });
     const events = new Map([
@@ -207,20 +207,31 @@ describe("teamRepertoire", () => {
         "al",
         [
           ...active(),
-          call("mcp__grafana__queryPrometheusLogs"),
+          call("mcp__figma__queryDesignTokens"),
           call("mcp__claude_ai_Notion__getHTTPPage"),
           call("mcp__acme_db-2__"),
+          call("mcp__---__get_page"),
         ],
       ],
-      ["bea", [...active(), call("search_issues", { mcp_server_name: "grafana-cloud" })]],
+      ["bea", [...active(), call("search_files", { mcp_server_name: "figma-desktop" })]],
     ]);
     const section = teamRepertoire(events, { today: TODAY, withheld: nobodyWithheld });
     if (!section.enabled || !section.team_stats.enabled) throw new Error("expected team stats");
     expect(section.team_stats.connectors).toEqual([
-      { name: "Grafana", engineers: 2, reads: true, writes: false },
+      { name: "Figma", engineers: 2, reads: true, writes: false },
       { name: "Acme Db 2", engineers: 1 },
       { name: "Notion", engineers: 1, reads: true, writes: false },
     ]);
+  });
+
+  it("reads a harness name that is an inherited property as an unknown harness", () => {
+    const events = new Map([
+      ["bea", [ev(WEEKS[3], "session_started", { ai_tool: "__proto__" })]],
+      ["al", active()],
+    ]);
+    const section = teamRepertoire(events, { today: TODAY, withheld: nobodyWithheld });
+    if (!section.enabled || !section.team_stats.enabled) throw new Error("expected team stats");
+    expect(section.team_stats).toHaveProperty("skill_reuse");
   });
 
   it("leaves skill reuse out, rather than empty, when no harness the team ran can report it", () => {
