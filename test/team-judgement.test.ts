@@ -122,6 +122,19 @@ describe("teamJudgement", () => {
     expect(view).toMatchObject({ enabled: true, median: [] });
   });
 
+  it("takes the mean of the middle two values when the count is even", () => {
+    const events = new Map([
+      ["al", approved("a1")],
+      ["bea", approved("b1")],
+      ["cy", pushed("c1")],
+      ["di", pushed("d1")],
+    ]);
+    expect(pushbackMedian(teamJudgement(events, { ...base, withheld: nobody }))).toEqual({
+      key: "pushback_rate",
+      value: 0.5,
+    });
+  });
+
   it("names nobody when only withheld developers have data", () => {
     const events = new Map<string, Fields[]>([
       ["al", []],
@@ -205,5 +218,24 @@ describe("teamJudgement", () => {
       enabled: false,
       reason: "insufficient_data",
     });
+  });
+
+  it("sums the repair-heavy sessions nobody could read", () => {
+    const unsized = (id: string) =>
+      session(
+        id,
+        DAY,
+        prompt("task", "bounded"),
+        prompt("repair"),
+        prompt("repair", "bounded"),
+        prompt("approval"),
+        usage,
+      );
+    const rows = { al: unsized("a1"), bea: [...unsized("b1"), ...repairHeavy("b2")] };
+    const own = Object.values(rows).map((r) => repairAttribution(r, base));
+    const unread = own.reduce((n, b) => n + ("unread" in b ? b.unread : 0), 0);
+    expect(unread).toBeGreaterThan(0);
+    const section = teamJudgement(new Map(Object.entries(rows)), { ...base, withheld: nobody });
+    expect(section.repair_attribution).toMatchObject({ enabled: true, unread });
   });
 });
