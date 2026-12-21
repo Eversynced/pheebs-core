@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0](https://github.com/Eversynced/pheebs-core/compare/pheebs-core-v0.4.0...pheebs-core-v0.5.0) (2026-12-21)
+
+
+### Features
+
+* credit a review pass to the edited session it ran in ([b993efa](https://github.com/Eversynced/pheebs-core/commit/b993efa087523a2b38c711306b84a985a17812b3))
+* credit a review pass to the edited session it ran in ([7f6571f](https://github.com/Eversynced/pheebs-core/commit/7f6571f4481f4134df85340edc37bb9ab8551fa4))
+* leave sessions from clients that cannot record a review out of review_pass ([d1a8015](https://github.com/Eversynced/pheebs-core/commit/d1a80153716d1bc86180cdf752c45342bbd04523))
+
 ## [0.4.0](https://github.com/Eversynced/pheebs-core/compare/pheebs-core-v0.3.0...pheebs-core-v0.4.0) (2026-12-17)
 
 
