@@ -12,7 +12,13 @@ import {
   unplacedCompetencies,
   windowStart,
 } from "./repertoire.js";
-import { discloses, type TeamEvents, type TeamOptions, type ViewUnavailable } from "./team.js";
+import {
+  discloses,
+  isRepo,
+  type TeamEvents,
+  type TeamOptions,
+  type ViewUnavailable,
+} from "./team.js";
 
 /** Per competency, how many of the cohort sit in each state; each row sums to the cohort. */
 export interface AdoptionFunnel {
@@ -268,8 +274,6 @@ const ARTIFACT_NAMES = new Map([
 ]);
 
 // A repo is one a session worked in, so a scan of a checkout nobody opened adds no repo.
-const isRepo = (codebase: string) =>
-  codebase !== "" && codebase !== "unknown" && !codebase.startsWith("local/");
 
 const codebaseOf = (row: Row) => field(row, "codebase") ?? "";
 

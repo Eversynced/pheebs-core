@@ -1,4 +1,3 @@
-// Target: test/team-wholesale.test.ts
 import { describe, expect, it } from "vitest";
 import { teamJudgement } from "../src/team-judgement.js";
 
@@ -147,6 +146,25 @@ describe("teamJudgement wholesale_watch", () => {
       lines: { this_window: { total: 32 } },
       by_repo: [{ codebase: "acme/web", total: 2 }],
     });
+  });
+
+  it("names no repo for a local folder, an unknown one or a codebase that is not text", () => {
+    const view = watch({
+      al: [
+        ...accepted("a1", NOW, "local/scratch", 1),
+        ...accepted("a2", NOW, "unknown", 2),
+        ...session(
+          "a3",
+          NOW,
+          undefined,
+          ["tool_use_completed", { codebase: { at: "x" } }],
+          edit(4),
+        ),
+        ...accepted("a4", NOW, "acme/web", 8),
+      ],
+    });
+    expect(view).toHaveProperty("by_repo", [{ codebase: "acme/web", unchallenged: 8, total: 8 }]);
+    expect(view).toMatchObject({ sessions: { this_window: { total: 4 } } });
   });
 
   it("does not say nobody skipped a check when no labeled session edited anything", () => {
