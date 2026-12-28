@@ -3,6 +3,7 @@ import { type RepairAttribution, type RepairCounts, repairCounts } from "./repai
 import { bySession, isoDay, type Timed, weekOf } from "./repertoire.js";
 import { buildLocalReport } from "./report.js";
 import type { TeamEvents, TeamOptions, ViewUnavailable } from "./team.js";
+import { type WholesaleWatch, wholesaleWatch } from "./team-wholesale.js";
 import type { JudgementSignals } from "./types.js";
 
 export interface TeamJudgementOptions extends TeamOptions {
@@ -56,6 +57,7 @@ export interface TeamJudgementSection {
   enabled: true;
   signals_by_engineer: SignalsByEngineer | ViewUnavailable;
   median_movement: MedianMovement | ViewUnavailable;
+  wholesale_watch: WholesaleWatch | ViewUnavailable;
   repair_attribution: TeamRepairAttribution | ViewUnavailable;
 }
 
@@ -72,12 +74,14 @@ export function teamJudgement(
   const since = isoDay(new Date(today.getTime() - days * 86_400_000));
   const developers = [...events.keys()].sort().map((handle): Developer => {
     const rows = events.get(handle) ?? [];
+    const history = bySession(timedRows(rows));
     return {
       handle,
       withheld: withheld(handle),
       signals: buildLocalReport(rows, report).sections.judgement_signals,
       repair: repairCounts(rows, report),
-      sessions: bySession(timedRows(rows)).filter((s) => endDay(s) >= since),
+      sessions: history.filter((s) => endDay(s) >= since),
+      history,
     };
   });
   const named = developers.filter((d) => !d.withheld);
@@ -85,6 +89,10 @@ export function teamJudgement(
     enabled: true,
     signals_by_engineer: signalsByEngineer(developers),
     median_movement: medianMovement(named, report),
+    wholesale_watch: wholesaleWatch(
+      named.map((d) => d.history),
+      options,
+    ),
     repair_attribution: teamRepair(named),
   };
 }
@@ -108,6 +116,8 @@ interface Developer {
   repair: RepairCounts;
   /** Sessions that ended in the window, each in time order. */
   sessions: Timed[][];
+  /** Every session, for the views that compare windows. */
+  history: Timed[][];
 }
 
 // The day a developer's own report dates a session by; sessions are sorted by time.

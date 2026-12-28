@@ -227,7 +227,7 @@ const lastWordCarriesNoChallenge = (s: Fold): boolean =>
 const endsQuietly = (s: Fold): boolean =>
   lastWordCarriesNoChallenge(s) || s.lastPromptAt <= s.lastEditAt;
 
-const unchallenged = (s: Fold): boolean =>
+export const unchallenged = (s: Fold): boolean =>
   s.pushbacks === 0 &&
   s.interrupts === 0 &&
   s.repairs === 0 &&
@@ -343,10 +343,19 @@ export function labelSignals(rows: readonly unknown[], options: LabelSignalOptio
   return countedSignals(inWindow, labeled);
 }
 
-function wholesaleAccept(sessions: Fold[]): WholesaleAccept | Unavailable {
-  const accepted = sessions.filter(
+/**
+ * The sessions wholesale accept is read over, out of a window's sessions. None when not one of them
+ * has a gated label, since that window was not measured.
+ */
+export function wholesaleSessions<T extends Fold>(sessions: T[]): T[] {
+  if (!sessions.some((s) => s.labeled > 0)) return [];
+  return sessions.filter(
     (s) => s.hasCountedLine && s.tool === "claude_code" && (s.labeled > 0 || s.unlabeled === 0),
   );
+}
+
+function wholesaleAccept(sessions: Fold[]): WholesaleAccept | Unavailable {
+  const accepted = wholesaleSessions(sessions);
   const share = signal(accepted, "share", wholesaleShare);
   if (!("value" in share)) return share;
   return {

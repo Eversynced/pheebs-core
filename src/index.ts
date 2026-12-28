@@ -38,6 +38,7 @@ export type {
   TeamStats,
 } from "./team-repertoire.js";
 export { teamRepertoire } from "./team-repertoire.js";
+export type { UnchallengedCount, WholesaleWatch, WindowPair } from "./team-wholesale.js";
 export type { ModelTokens, TokensSection } from "./tokens.js";
 export { tokensSection } from "./tokens.js";
 export type {
