@@ -200,7 +200,7 @@ export function foldFit(events: Timed[], gated: ReadonlySet<string>): SessionFit
 
 // Over when any model ran above the work, since one of them was more than it needed; under only
 // when every model ran below it.
-function verdictOf(s: SessionFit): Verdict | undefined {
+export function verdictOf(s: SessionFit): Verdict | undefined {
   const { widest } = s;
   if (widest === undefined || s.offTable || s.ranks.length === 0) return undefined;
   if (s.ranks.some((r) => r > widest)) return "over_provisioned";

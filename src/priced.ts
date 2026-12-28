@@ -78,7 +78,7 @@ export interface PricedFit {
 const ZERO: TokenCounts = { input: 0, output: 0, cache_read: 0, cache_write: 0 };
 // A pricer is caller code: a throw, a negative or a figure that is not finite is no price, never a
 // total that reads as real or takes the whole report down.
-const safe =
+export const safe =
   (pricer: Pricer): Pricer =>
   (...args) => {
     try {
@@ -88,9 +88,9 @@ const safe =
       return undefined;
     }
   };
-const cents = (n: number): number => Math.round(n * 100) / 100;
+export const cents = (n: number): number => Math.round(n * 100) / 100;
 
-function total(tokens: Iterable<TokenCounts>): TokenCounts {
+export function total(tokens: Iterable<TokenCounts>): TokenCounts {
   const sum = { ...ZERO };
   for (const t of tokens) {
     sum.input += t.input;
@@ -102,7 +102,7 @@ function total(tokens: Iterable<TokenCounts>): TokenCounts {
 }
 
 // Undefined as soon as one model cannot be priced, since a partial sum reads as a real total.
-function costOf(
+export function costOf(
   s: SessionFit,
   pricer: Pricer,
   pick: (t: TokenCounts) => TokenCounts = (t) => t,
@@ -125,7 +125,7 @@ const cacheOnly = (t: TokenCounts): TokenCounts => ({
 // The classes a session could have run on instead: below the biggest model it used, and no lower
 // than its work needed. Only a session whose every prompt is sized and every model has a class has
 // either bound.
-function candidates(s: SessionFit): string[] {
+export function candidates(s: SessionFit): string[] {
   if (!s.sized || s.widest === undefined || s.offTable || s.tokens.size === 0) return [];
   const ran = Math.max(...s.ranks);
   return CLASSES.slice(s.widest, ran).map((c) => CANDIDATE_MODELS[c]);
