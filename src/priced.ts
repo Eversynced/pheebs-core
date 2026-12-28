@@ -3,6 +3,8 @@ import {
   CANDIDATE_MODELS,
   CLASSES,
   foldFit,
+  type ModelClass,
+  recommendedClass,
   SCOPES,
   type SessionFit,
   type TaskScope,
@@ -43,6 +45,11 @@ const STALE_AFTER_DAYS = 45;
 
 export interface PricedFit {
   basis: string;
+  /**
+   * The sessions model fit judges, by the class their largest scope was worth. No price is
+   * needed. A class with no session has no row, and the key is omitted when none was judged.
+   */
+  sessions_by_recommended_class?: { class: ModelClass; sessions: number }[];
   /**
    * Per cheaper model that would have been enough, and only where it saves money. What ran is
    * priced at its lowest tier and the cheaper model at its highest, so a saving on a tiered model
@@ -173,6 +180,15 @@ function cacheOf(all: SessionFit[], pricer: Pricer): PricedFit["cache"] {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+function classesOf(all: SessionFit[]): PricedFit["sessions_by_recommended_class"] {
+  const recommended = all.map(recommendedClass);
+  const out = CLASSES.flatMap((cls) => {
+    const sessions = recommended.filter((c) => c === cls).length;
+    return sessions ? [{ class: cls, sessions }] : [];
+  });
+  return out.length > 0 ? out : undefined;
+}
+
 // Counted per prompt, on the day it was asked: a scope is a fact about one prompt, so a long session
 // that began before the window still contributes the prompts it asked inside it.
 function scopesOf(
@@ -202,10 +218,10 @@ function priceData(asOf: string, today: Date): PricedFit["price_data"] {
 }
 
 /**
- * Model fit in dollars: what a cheaper model that was enough would have saved, the cache's share of
- * the work, and the scopes the prompts asked for. Every dollar figure is an API list-price
- * equivalent, an upper bound, since a seat-based plan saves nothing and a cheaper model's own
- * token count is unknowable.
+ * Model fit in dollars: what a cheaper model that was enough would have saved, the class each
+ * session's work was worth, the cache's share of the work, and the scopes the prompts asked for.
+ * Every dollar figure is an API list-price equivalent, an upper bound, since a seat-based plan
+ * saves nothing and a cheaper model's own token count is unknowable.
  */
 export function pricedFit(
   rows: readonly unknown[],
@@ -219,9 +235,11 @@ export function pricedFit(
   const pricer = safe(options.prices.pricer);
   const used = sessions.filter((s) => s.hasUsage);
   const cache = cacheOf(used, pricer);
+  const sessions_by_recommended_class = classesOf(sessions);
   const scope_distribution = scopesOf(rows, since, options.gatedClassifiers);
   return {
     basis: BASIS,
+    ...(sessions_by_recommended_class && { sessions_by_recommended_class }),
     ...savingsOf(used, pricer),
     ...(cache && { cache }),
     ...(scope_distribution && { scope_distribution }),

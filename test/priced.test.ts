@@ -371,6 +371,77 @@ describe("pricedFit cache cost share on a tiered model", () => {
   });
 });
 
+describe("pricedFit sessions by recommended class", () => {
+  const classes = (rows: unknown[], p = prices) => priced(rows, p).sessions_by_recommended_class;
+  const session = (id: string, scope: string, model = "claude-opus-5-5", day?: string) => [
+    ask(id, 0, "task", scope, day),
+    ev(id, 1, "session_token_usage", { model }, day),
+  ];
+
+  it("counts each complete session under the class of its largest scope, smallest class first", () => {
+    const rows = [
+      ...session("a", "open_ended"),
+      ...session("b", "mechanical"),
+      ...session("c", "mechanical"),
+      ...session("d", "cross_cutting"),
+      ...session("e", "mechanical"),
+      ask("e", 2, "repair", "bounded"),
+      ask("e", 3, "task", "mechanical"),
+    ];
+    expect(classes(rows)).toEqual([
+      { class: "small", sessions: 2 },
+      { class: "medium", sessions: 1 },
+      { class: "large", sessions: 1 },
+      { class: "frontier", sessions: 1 },
+    ]);
+  });
+
+  it("counts a session whatever ran it and whether or not it can be priced", () => {
+    const rows = [
+      ...session("under", "cross_cutting", "claude-haiku-5-5"),
+      ...session("fit", "bounded", "claude-sonnet-5-5"),
+    ];
+    const none: Pricer = () => undefined;
+    expect(classes(rows, { pricer: none, asOf: "2026-10-10" })).toEqual([
+      { class: "medium", sessions: 1 },
+      { class: "large", sessions: 1 },
+    ]);
+  });
+
+  it("is left out when no session in the window is complete", () => {
+    const rows = [
+      ...session("unlisted", "bounded", "grok-4.7"),
+      ...session("unsized", "bounded"),
+      ask("unsized", 2, "task"),
+      ask("approval", 0, "approval"),
+      use("approval", 1, "claude-opus-5-5"),
+      ask("no-usage", 0, "task", "bounded"),
+      ...session("old", "bounded", "claude-opus-5-5", "2026-08-01"),
+    ];
+    expect(priced(rows)).not.toHaveProperty("sessions_by_recommended_class");
+    expect(priced([])).not.toHaveProperty("sessions_by_recommended_class");
+  });
+
+  it("adds up to the sessions model_fit judges", () => {
+    const rows = [
+      ...session("a", "bounded"),
+      ...session("b", "mechanical"),
+      ...session("unlisted", "bounded", "grok-4.7"),
+      ...session("unsized", "bounded"),
+      ask("unsized", 2, "task"),
+    ];
+    const fit = buildLocalReport(rows, {
+      days: 30,
+      today: TODAY,
+      gatedClassifiers: GATED,
+      prices,
+    }).sections.judgement_signals.model_fit;
+    const counted = fit?.priced?.sessions_by_recommended_class?.reduce((n, c) => n + c.sessions, 0);
+    expect(fit?.sessions).toBe(2);
+    expect(counted).toBe(2);
+  });
+});
+
 describe("pricedFit scope distribution", () => {
   it("counts gated prompts in the window by scope, in the scope order", () => {
     const rows = [

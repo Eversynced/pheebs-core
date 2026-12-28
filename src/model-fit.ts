@@ -180,6 +180,17 @@ function verdictOf(s: SessionFit): Verdict | undefined {
   return s.ranks.some((r) => r >= widest) ? "fit" : "under_powered";
 }
 
+// A prompt nobody sized could have been the largest, so an unsized session gets no verdict.
+const judgedVerdict = (s: SessionFit): Verdict | undefined => (s.sized ? verdictOf(s) : undefined);
+
+/**
+ * The cheapest class that handles the largest scope of a session's task and repair prompts, only
+ * for a session model fit judges, so these counts add up to its `sessions`.
+ */
+export function recommendedClass(s: SessionFit): ModelClass | undefined {
+  return s.widest !== undefined && judgedVerdict(s) ? CLASSES[s.widest] : undefined;
+}
+
 /**
  * The verdict of one session's events, undefined when it is unsized or cannot be judged, and
  * whether it has a usage row at all, which tells a missing model from an unjudgeable one.
@@ -189,7 +200,7 @@ export function sessionFit(
   gated: ReadonlySet<string>,
 ): { verdict: Verdict | undefined; hasUsage: boolean } {
   const fold = foldFit(events, gated);
-  return { verdict: fold.sized ? verdictOf(fold) : undefined, hasUsage: fold.hasUsage };
+  return { verdict: judgedVerdict(fold), hasUsage: fold.hasUsage };
 }
 
 interface Judged {
