@@ -101,6 +101,19 @@ describe("teamJudgement", () => {
     });
   });
 
+  it("counts every withheld developer, so the count does not move with the window", () => {
+    const events = new Map([
+      ["al", pushed("a1")],
+      ["cy", pushed("c1", "2026-10-06")],
+    ]);
+    const options = { ...base, withheld: only("cy") };
+    for (const days of [10, 18]) {
+      expect(teamJudgement(events, { ...options, days }).signals_by_engineer).toMatchObject({
+        engineers_withheld: 1,
+      });
+    }
+  });
+
   it("takes the median over named developers only, and only once three of them have a value", () => {
     const events = new Map([
       ["al", approved("a1")],

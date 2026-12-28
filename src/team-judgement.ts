@@ -27,7 +27,8 @@ export interface SignalValue {
 
 /**
  * Named developers as rows, the median last. A withheld developer is neither a row nor in the
- * median; `engineers_withheld` counts the withheld ones who had a session in the window.
+ * median; `engineers_withheld` counts every withheld one, with a session in the window or without,
+ * so `days` does not move the count.
  */
 export interface SignalsByEngineer {
   enabled: true;
@@ -152,7 +153,7 @@ function signalsByEngineer(developers: Developer[]): SignalsByEngineer | ViewUna
     engineers,
     median: medians(engineers.map((e) => e.signals)),
     engineers_named: engineers.length,
-    engineers_withheld: developers.filter((d) => d.withheld && d.sessions.length > 0).length,
+    engineers_withheld: developers.filter((d) => d.withheld).length,
   };
 }
 
