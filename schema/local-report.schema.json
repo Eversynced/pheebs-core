@@ -386,6 +386,11 @@
                         }
                       }
                     },
+                    "effort_suggestions": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Optional in v2 for reports written before it existed. Sessions judged over-provisioned that ran at xhigh or max effort on any event. Absent when no session in the window records an effort."
+                    },
                     "savings": {
                       "type": "array",
                       "items": {

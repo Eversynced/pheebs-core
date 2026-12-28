@@ -442,6 +442,59 @@ describe("pricedFit sessions by recommended class", () => {
   });
 });
 
+describe("pricedFit effort suggestions", () => {
+  const suggested = (rows: unknown[]) => priced(rows).effort_suggestions;
+  // A large model on bounded work is over-provisioned; a medium one fits it.
+  const session = (id: string, model: string, effort?: string, day?: string) => [
+    ask(id, 0, "task", "bounded", day),
+    ev(id, 1, "session_token_usage", { model }, day),
+    ev(id, 2, "tool_use_completed", { ...(effort !== undefined && { effort }) }, day),
+  ];
+  const over = (id: string, effort?: string) => session(id, "claude-opus-5-5", effort);
+  const fits = (id: string, effort?: string) => session(id, "claude-sonnet-5-5", effort);
+
+  it("counts each over-provisioned session with any xhigh or max event, priced or not", () => {
+    const rows = [
+      ...over("a", "xhigh"),
+      ev("a", 3, "tool_use_completed", { effort: "low" }),
+      ...over("b", "low"),
+      ev("b", 3, "prompt_submitted", {
+        prompt_intent: "approval",
+        classifier_version: "cb-test",
+        effort: "max",
+      }),
+      ...over("c", "high"),
+    ];
+    expect(suggested(rows)).toBe(2);
+    const none: Pricer = () => undefined;
+    expect(priced(rows, { pricer: none, asOf: "2026-10-10" }).effort_suggestions).toBe(2);
+  });
+
+  it("does not count a high-effort session that is not judged over-provisioned", () => {
+    const rows = [
+      ...fits("fit", "max"),
+      ...session("under", "claude-haiku-5-5", "max"),
+      ...over("unsized", "max"),
+      ask("unsized", 3, "task"),
+      ...session("unlisted", "grok-4.7", "max"),
+    ];
+    expect(suggested(rows)).toBe(0);
+  });
+
+  it("is left out when no session in the window carries an effort label", () => {
+    const rows = [
+      ...over("a"),
+      ...over("blank", "  "),
+      ...session("old", "claude-opus-5-5", "max", "2026-08-01"),
+    ];
+    expect(priced(rows)).not.toHaveProperty("effort_suggestions");
+  });
+
+  it("sends 0 when sessions carry effort labels and none is high", () => {
+    expect(suggested([...over("a", "medium"), ...over("b")])).toBe(0);
+  });
+});
+
 describe("pricedFit scope distribution", () => {
   it("counts gated prompts in the window by scope, in the scope order", () => {
     const rows = [
@@ -481,10 +534,6 @@ describe("pricedFit provenance", () => {
     expect(at("not a date")).toEqual({ as_of: "not a date", stale: true });
     expect(at("2026-10-20")).toEqual({ as_of: "2026-10-20", stale: true });
     expect(priced(over("a")).basis).toBe("API list-price equivalent, estimated upper bound");
-  });
-
-  it("has no effort suggestions", () => {
-    expect(priced(over("a"))).not.toHaveProperty("effort_suggestions");
   });
 });
 
