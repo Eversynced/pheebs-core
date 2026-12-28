@@ -69,6 +69,43 @@ describe("teamRepertoire", () => {
     });
   });
 
+  it("reads a developer on Windows as their own report does, never as Unobserved", () => {
+    const events = new Map([
+      ["al", active()],
+      ["bea", active()],
+    ]);
+    const own = repertoireSection(active(), TODAY, true) as {
+      competencies: { name: string; state: string }[];
+    };
+    expect(own.competencies).toContainEqual(
+      expect.objectContaining({ name: "Evals", state: "insufficient_data" }),
+    );
+
+    const section = teamRepertoire(events, {
+      today: TODAY,
+      withheld: nobodyWithheld,
+      windows: only("al"),
+    });
+    expect(section).toMatchObject({
+      practice_heatmap: {
+        engineers: [
+          { developer: "al", competencies: own.competencies },
+          {
+            developer: "bea",
+            competencies: expect.arrayContaining([
+              expect.objectContaining({ name: "Evals", state: "unobserved" }),
+            ]),
+          },
+        ],
+      },
+      adoption_funnel: {
+        practices: expect.arrayContaining([
+          { name: "Evals", unobserved: 1, adopted: 0, recurring: 0, insufficient_data: 1 },
+        ]),
+      },
+    });
+  });
+
   it("withholds the funnel when exactly one withheld developer has data, rather than sending counts that give them away", () => {
     const one = new Map([
       ["al", active()],

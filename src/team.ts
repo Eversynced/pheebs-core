@@ -13,6 +13,11 @@ export interface TeamOptions {
    * opted-out developer other than the one asking); core holds no access policy.
    */
   withheld: (developer: string) => boolean;
+  /**
+   * Whose log was written on Windows, as `windows` says it for a single report. The caller says it
+   * because events carry no platform. Defaults to nobody.
+   */
+  windows?: (developer: string) => boolean;
 }
 
 export interface ViewUnavailable {
