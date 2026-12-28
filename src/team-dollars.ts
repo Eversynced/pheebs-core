@@ -59,7 +59,12 @@ function read(s: SessionFit, pricer: Pricer): Reading {
     if (cheaper === undefined) return "unpriced";
     opportunity = spend - cheaper;
   }
-  return { spend, opportunity, actual: CLASSES[Math.max(...s.ranks)], asSized: CLASSES[s.widest] };
+  return {
+    spend,
+    opportunity,
+    actual: CLASSES[s.ranks.reduce((a, b) => Math.max(a, b))],
+    asSized: CLASSES[s.widest],
+  };
 }
 
 const byClass = (of: ModelClass[]): ClassCount[] =>

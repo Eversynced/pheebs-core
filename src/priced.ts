@@ -127,7 +127,7 @@ const cacheOnly = (t: TokenCounts): TokenCounts => ({
 // either bound.
 export function candidates(s: SessionFit): string[] {
   if (!s.sized || s.widest === undefined || s.offTable || s.tokens.size === 0) return [];
-  const ran = Math.max(...s.ranks);
+  const ran = s.ranks.reduce((a, b) => Math.max(a, b));
   return CLASSES.slice(s.widest, ran).map((c) => CANDIDATE_MODELS[c]);
 }
 
