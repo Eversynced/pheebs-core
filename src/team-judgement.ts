@@ -1,9 +1,9 @@
 import { timedRows } from "./judgement.js";
-import type { RepairAttribution } from "./repair-attribution.js";
+import { type RepairAttribution, type RepairCounts, repairCounts } from "./repair-attribution.js";
 import { bySession, isoDay, type Timed, weekOf } from "./repertoire.js";
 import { buildLocalReport } from "./report.js";
 import type { TeamEvents, TeamOptions, ViewUnavailable } from "./team.js";
-import type { JudgementSignals, SignalReason } from "./types.js";
+import type { JudgementSignals } from "./types.js";
 
 export interface TeamJudgementOptions extends TeamOptions {
   /** Whole days, at least 1, as the developer's own report reads them. */
@@ -46,7 +46,10 @@ export interface MedianMovement {
   signals: { key: SignalKey; unit: "share" | "ratio"; trend: number[] }[];
 }
 
-/** Each named developer's own repair attribution, summed. A withheld developer adds nothing. */
+/**
+ * The repair attribution counts of named developers, summed, including those of a developer whose
+ * own report answers a reason. A withheld developer adds nothing.
+ */
 export type TeamRepairAttribution = { enabled: true } & RepairAttribution;
 
 export interface TeamJudgementSection {
@@ -73,6 +76,7 @@ export function teamJudgement(
       handle,
       withheld: withheld(handle),
       signals: buildLocalReport(rows, report).sections.judgement_signals,
+      repair: repairCounts(rows, report),
       sessions: bySession(timedRows(rows)).filter((s) => endDay(s) >= since),
     };
   });
@@ -97,18 +101,11 @@ const KEYS = Object.keys(UNITS) as SignalKey[];
 const MIN_MEDIAN_VALUES = 3;
 const UNAVAILABLE: ViewUnavailable = { enabled: false, reason: "insufficient_data" };
 
-// A developer with labels but no repair-heavy session adds zeros, so a calm team answers zeros. One
-// with no gated label or no usage was not measured: they add nothing, and a team of only them has
-// no answer rather than a zero.
-const NOT_MEASURED: ReadonlySet<SignalReason | undefined> = new Set([
-  "needs_classifier_gate",
-  "no_usage",
-]);
-
 interface Developer {
   handle: string;
   withheld: boolean;
   signals: JudgementSignals;
+  repair: RepairCounts;
   /** Sessions that ended in the window, each in time order. */
   sessions: Timed[][];
 }
@@ -187,25 +184,23 @@ function medianMovement(
 }
 
 // Summed over named developers only: whether a withheld one was measured depends on `days`, so any
-// rule that counted them would let a reader date their work by moving it.
+// rule that counted them would let a reader date their work by moving it. With no gated label among
+// the named there is no answer rather than a zero.
 function teamRepair(named: Developer[]): TeamRepairAttribution | ViewUnavailable {
-  const adding = named.filter((d) => !NOT_MEASURED.has(d.signals.unavailable.repair_attribution));
-  if (adding.length === 0) return UNAVAILABLE;
+  if (!named.some((d) => d.repair.labeled)) return UNAVAILABLE;
   const total: RepairAttribution = {
     sessions: 0,
     split: { context: 0, model: 0, task_difficulty: 0 },
     unread: 0,
     with_unlabeled: 0,
   };
-  for (const { signals } of adding) {
-    const own = signals.repair_attribution;
-    if (!own) continue;
-    total.sessions += own.sessions;
-    total.split.context += own.split.context;
-    total.split.model += own.split.model;
-    total.split.task_difficulty += own.split.task_difficulty;
-    total.unread += own.unread;
-    total.with_unlabeled += own.with_unlabeled;
+  for (const { repair } of named) {
+    total.sessions += repair.counts.sessions;
+    total.split.context += repair.counts.split.context;
+    total.split.model += repair.counts.split.model;
+    total.split.task_difficulty += repair.counts.split.task_difficulty;
+    total.unread += repair.counts.unread;
+    total.with_unlabeled += repair.counts.with_unlabeled;
   }
   return { enabled: true, ...total };
 }

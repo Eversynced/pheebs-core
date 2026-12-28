@@ -46,7 +46,7 @@ const pushed = (id: string, day = DAY) =>
   session(id, day, prompt("task"), edit, prompt("pushback"));
 const approved = (id: string, day = DAY) =>
   session(id, day, prompt("task"), edit, prompt("approval"));
-const repairHeavy = (id: string) =>
+const repairSession = (id: string, ...after: Step[]) =>
   session(
     id,
     DAY,
@@ -54,8 +54,13 @@ const repairHeavy = (id: string) =>
     prompt("repair", "bounded"),
     prompt("repair", "bounded"),
     prompt("approval"),
-    usage,
+    ...after,
   );
+const repairHeavy = (id: string) => repairSession(id, usage);
+// Repair-heavy with no usage row: the developer's own report answers no_usage.
+const noUsage = (id: string) => repairSession(id);
+const unlabeled = (id: string) =>
+  session(id, DAY, ["prompt_submitted"], ["prompt_submitted"], ["prompt_submitted"]);
 
 const only =
   (...names: string[]) =>
@@ -276,23 +281,73 @@ describe("teamJudgement", () => {
     });
   });
 
-  it("answers no repair attribution when nobody's repairs could be read against a model", () => {
-    const noUsage = (id: string) =>
-      session(
-        id,
-        DAY,
-        prompt("task", "bounded"),
-        prompt("repair", "bounded"),
-        prompt("repair", "bounded"),
-        prompt("approval"),
-      );
+  it("counts the repair-heavy sessions of a developer whose own report gives a reason", () => {
+    const rows = { al: repairHeavy("a1"), bea: noUsage("b1") };
+    expect(repairAttribution(rows.bea, base)).toEqual({ reason: "no_usage" });
+    const al = repairAttribution(rows.al, base);
+    if (!("sessions" in al)) throw new Error("expected a block");
+
+    const section = teamJudgement(new Map(Object.entries(rows)), { ...base, withheld: nobody });
+    expect(section.repair_attribution).toEqual({
+      enabled: true,
+      ...al,
+      sessions: al.sessions + 1,
+      unread: al.unread + 1,
+    });
+  });
+
+  it("counts repair-heavy sessions as unread when no developer has usage", () => {
     const events = new Map([
       ["al", noUsage("a1")],
       ["bea", noUsage("b1")],
     ]);
     expect(teamJudgement(events, { ...base, withheld: nobody }).repair_attribution).toEqual({
+      enabled: true,
+      sessions: 2,
+      split: { context: 0, model: 0, task_difficulty: 0 },
+      unread: 2,
+      with_unlabeled: 0,
+    });
+  });
+
+  it("counts with_unlabeled for developers whose own report gives a reason", () => {
+    const calmWithGap = [...approved("a1"), ...unlabeled("a2")];
+    const neverLabeled = unlabeled("b1");
+    expect(repairAttribution(calmWithGap, base)).toEqual({ reason: "insufficient_data" });
+    expect(repairAttribution(neverLabeled, base)).toEqual({ reason: "needs_classifier_gate" });
+    const events = new Map([
+      ["al", calmWithGap],
+      ["bea", neverLabeled],
+    ]);
+    expect(teamJudgement(events, { ...base, withheld: nobody }).repair_attribution).toMatchObject({
+      enabled: true,
+      sessions: 0,
+      with_unlabeled: 2,
+    });
+  });
+
+  it("answers no repair attribution when no named developer has a gated label", () => {
+    const events = new Map([
+      ["al", unlabeled("a1")],
+      ["cy", noUsage("c1")],
+    ]);
+    expect(teamJudgement(events, { ...base, withheld: only("cy") }).repair_attribution).toEqual({
       enabled: false,
       reason: "insufficient_data",
+    });
+  });
+
+  it("leaves a withheld developer's sessions without usage out of the sum", () => {
+    const events = new Map([
+      ["al", approved("a1")],
+      ["cy", [...noUsage("c1"), ...unlabeled("c2")]],
+    ]);
+    expect(teamJudgement(events, { ...base, withheld: only("cy") }).repair_attribution).toEqual({
+      enabled: true,
+      sessions: 0,
+      split: { context: 0, model: 0, task_difficulty: 0 },
+      unread: 0,
+      with_unlabeled: 0,
     });
   });
 });

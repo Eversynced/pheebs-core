@@ -40,27 +40,25 @@ function reading(
 }
 
 /**
- * Repair-heavy sessions by reading, from prompt labels under the caller's gated classifier
- * versions and the model-fit verdict. A prompt with no gated label carries no signal: it is never a
- * repair, so a session counts as heavy only when it passes the bar without it, and the sessions
- * that would pass with it are reported in `with_unlabeled`. A session with a prompt no gated
- * classifier labeled or sized gets no reading, since that prompt could have changed the verdict. An
- * empty denominator is a reason, never a zero.
+ * The counts of a repair block before any reason replaces them. A team sum needs them, because a
+ * developer whose own report answers a reason can still have sessions that belong in the total.
  */
-export function repairAttribution(
-  rows: readonly unknown[],
-  options: LabelSignalOptions,
-): RepairAttribution | ModelFitUnavailable {
+export interface RepairCounts {
+  counts: RepairAttribution;
+  /** Some session in the window has a gated label. */
+  labeled: boolean;
+  /** Some repair-heavy session has a usage row. */
+  usage: boolean;
+}
+
+export function repairCounts(rows: readonly unknown[], options: LabelSignalOptions): RepairCounts {
   const since = isoDay(new Date(options.today.getTime() - options.days * 86_400_000));
   const sessions = bySession(timedRows(rows)).flatMap((events) => {
     const fold = foldSession(events, options.gatedClassifiers);
     return fold.day >= since ? [{ events, fold }] : [];
   });
-  if (!sessions.some((s) => s.fold.labeled > 0)) return { reason: "needs_classifier_gate" };
-
   const prompts = (f: Fold) => f.labeled + f.unlabeled;
   const heavy = sessions.filter((s) => isRepairHeavy(s.fold.repairs, prompts(s.fold)));
-  if (heavy.length === 0) return { reason: "insufficient_data" };
   const with_unlabeled = sessions.filter(
     (s) => !heavy.includes(s) && isRepairHeavy(s.fold.repairs + s.fold.unlabeled, prompts(s.fold)),
   ).length;
@@ -72,7 +70,29 @@ export function repairAttribution(
     const read = verdict && reading(fold, verdict);
     if (read) split[read]++;
   }
-  if (!usage) return { reason: "no_usage" };
   const read = split.context + split.model + split.task_difficulty;
-  return { sessions: heavy.length, split, unread: heavy.length - read, with_unlabeled };
+  return {
+    counts: { sessions: heavy.length, split, unread: heavy.length - read, with_unlabeled },
+    labeled: sessions.some((s) => s.fold.labeled > 0),
+    usage,
+  };
+}
+
+/**
+ * Repair-heavy sessions by reading, from prompt labels under the caller's gated classifier
+ * versions and the model-fit verdict. A prompt with no gated label carries no signal: it is never a
+ * repair, so a session counts as heavy only when it passes the bar without it, and the sessions
+ * that would pass with it are reported in `with_unlabeled`. A session with a prompt no gated
+ * classifier labeled or sized gets no reading, since that prompt could have changed the verdict. An
+ * empty denominator is a reason, never a zero.
+ */
+export function repairAttribution(
+  rows: readonly unknown[],
+  options: LabelSignalOptions,
+): RepairAttribution | ModelFitUnavailable {
+  const { counts, labeled, usage } = repairCounts(rows, options);
+  if (!labeled) return { reason: "needs_classifier_gate" };
+  if (counts.sessions === 0) return { reason: "insufficient_data" };
+  if (!usage) return { reason: "no_usage" };
+  return counts;
 }
