@@ -114,6 +114,26 @@ describe("teamJudgement", () => {
     }
   });
 
+  it("answers the same whether or not a withheld developer worked inside the window", () => {
+    const named = { al: repairHeavy("a1"), bea: repairHeavy("b1") };
+    // Old enough that a short window leaves it out and a long one takes it in.
+    const theirs = session(
+      "c1",
+      "2026-10-06",
+      prompt("task", "bounded"),
+      prompt("repair", "bounded"),
+      prompt("repair", "bounded"),
+      prompt("approval"),
+      usage,
+    );
+    const withWork = new Map(Object.entries({ ...named, cy: theirs }));
+    const withNone = new Map(Object.entries({ ...named, cy: [] }));
+    for (const days of [10, 18]) {
+      const options = { ...base, days, withheld: only("cy") };
+      expect(teamJudgement(withWork, options)).toEqual(teamJudgement(withNone, options));
+    }
+  });
+
   it("takes the median over named developers only, and only once three of them have a value", () => {
     const events = new Map([
       ["al", approved("a1")],
@@ -179,16 +199,16 @@ describe("teamJudgement", () => {
     });
   });
 
-  it("sums every developer's repair attribution, withheld ones included when two or more are", () => {
+  it("sums the repair attribution of named developers only", () => {
     const rows = {
       al: repairHeavy("a1"),
       bea: [...repairHeavy("b1"), ...repairHeavy("b2")],
       cy: repairHeavy("c1"),
       di: repairHeavy("d1"),
     };
-    const own = Object.values(rows).map((r) => repairAttribution(r, base));
+    const own = [rows.al, rows.bea].map((r) => repairAttribution(r, base));
     const blocks = own.filter((b) => "sessions" in b);
-    expect(blocks).toHaveLength(4);
+    expect(blocks).toHaveLength(2);
     const sum = (pick: (b: (typeof blocks)[number]) => number) =>
       blocks.reduce((n, b) => n + pick(b), 0);
 
@@ -209,7 +229,7 @@ describe("teamJudgement", () => {
     });
   });
 
-  it("answers zeros for a team with labeled work and nothing repair-heavy, and withholds the view when one withheld developer could be singled out", () => {
+  it("answers zeros for a team with labeled work and nothing repair-heavy", () => {
     const calm = new Map([
       ["al", approved("a1")],
       ["bea", pushed("b1")],
@@ -220,16 +240,6 @@ describe("teamJudgement", () => {
       split: { context: 0, model: 0, task_difficulty: 0 },
       unread: 0,
       with_unlabeled: 0,
-    });
-
-    const one = new Map([
-      ["al", repairHeavy("a1")],
-      ["bea", repairHeavy("b1")],
-      ["cy", repairHeavy("c1")],
-    ]);
-    expect(teamJudgement(one, { ...base, withheld: only("cy") }).repair_attribution).toEqual({
-      enabled: false,
-      reason: "insufficient_data",
     });
   });
 
@@ -252,21 +262,11 @@ describe("teamJudgement", () => {
     expect(section.repair_attribution).toMatchObject({ enabled: true, unread });
   });
 
-  it("withholds repair attribution when one withheld developer adds to it and another has no model usage", () => {
-    const noUsage = session(
-      "d1",
-      DAY,
-      prompt("task", "bounded"),
-      prompt("repair", "bounded"),
-      prompt("repair", "bounded"),
-      prompt("approval"),
-    );
-    expect(repairAttribution(noUsage, base)).toEqual({ reason: "no_usage" });
+  it("answers no repair attribution when only withheld developers were measured", () => {
     const events = new Map([
-      ["al", repairHeavy("a1")],
-      ["bea", repairHeavy("b1")],
+      ["al", []],
       ["cy", repairHeavy("c1")],
-      ["di", noUsage],
+      ["di", repairHeavy("d1")],
     ]);
     expect(
       teamJudgement(events, { ...base, withheld: only("cy", "di") }).repair_attribution,
