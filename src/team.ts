@@ -9,8 +9,9 @@ export interface TeamOptions {
   /** Passed in, never read from a clock, so the same events give the same report. */
   today: Date;
   /**
-   * Who is never named and never in a median. The caller decides who that is (for example an
-   * opted-out developer other than the one asking); core holds no access policy.
+   * Who is never named, never in a median and never in the repair sum. The caller decides who
+   * that is (for example an opted-out developer other than the one asking); core holds no access
+   * policy.
    */
   withheld: (developer: string) => boolean;
   /**
