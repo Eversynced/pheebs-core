@@ -96,9 +96,21 @@ export interface SessionFit {
   hasUsage: boolean;
   tokens: Map<string, TokenCounts>;
   countsComplete: boolean;
+  /** Whether any event carried an effort: without one, a 0 would claim a measurement nobody made. */
+  hasEffort: boolean;
+  highEffort: boolean;
 }
 
 const SIZING_INTENTS = new Set(["task", "repair"]);
+const HIGH_EFFORTS = new Set(["xhigh", "max"]);
+
+// Read off every event, since a harness records effort on tool events as well as prompts.
+function countEffort(fold: SessionFit, row: Row): void {
+  const effort = field(row, "effort")?.trim();
+  if (!effort) return;
+  fold.hasEffort = true;
+  if (HIGH_EFFORTS.has(effort)) fold.highEffort = true;
+}
 
 function countPrompt(fold: SessionFit, row: Row, gated: ReadonlySet<string>): void {
   const version = field(row, "classifier_version");
@@ -162,11 +174,14 @@ export function foldFit(events: Timed[], gated: ReadonlySet<string>): SessionFit
     hasUsage: false,
     tokens: new Map(),
     countsComplete: true,
+    hasEffort: false,
+    highEffort: false,
   };
   for (const { row } of events) {
     const event = field(row, "event");
     if (event === "prompt_submitted") countPrompt(fold, row, gated);
     else if (event === "session_token_usage") countUsage(fold, row);
+    countEffort(fold, row);
   }
   return fold;
 }
@@ -180,6 +195,18 @@ function verdictOf(s: SessionFit): Verdict | undefined {
   return s.ranks.some((r) => r >= widest) ? "fit" : "under_powered";
 }
 
+// A prompt nobody sized could have been the largest, so an unsized session gets no verdict.
+export const judgedVerdict = (s: SessionFit): Verdict | undefined =>
+  s.sized ? verdictOf(s) : undefined;
+
+/**
+ * The cheapest class that handles the largest scope of a session's task and repair prompts, only
+ * for a session model fit judges, so these counts add up to its `sessions`.
+ */
+export function recommendedClass(s: SessionFit): ModelClass | undefined {
+  return s.widest !== undefined && judgedVerdict(s) ? CLASSES[s.widest] : undefined;
+}
+
 /**
  * The verdict of one session's events, undefined when it is unsized or cannot be judged, and
  * whether it has a usage row at all, which tells a missing model from an unjudgeable one.
@@ -189,7 +216,7 @@ export function sessionFit(
   gated: ReadonlySet<string>,
 ): { verdict: Verdict | undefined; hasUsage: boolean } {
   const fold = foldFit(events, gated);
-  return { verdict: fold.sized ? verdictOf(fold) : undefined, hasUsage: fold.hasUsage };
+  return { verdict: judgedVerdict(fold), hasUsage: fold.hasUsage };
 }
 
 interface Judged {

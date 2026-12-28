@@ -367,6 +367,30 @@
                     "basis": {
                       "type": "string"
                     },
+                    "sessions_by_recommended_class": {
+                      "type": "array",
+                      "minItems": 1,
+                      "description": "Optional in v2 for reports written before it existed. The judged sessions, by the cheapest class that handles the largest scope of its task and repair prompts.",
+                      "items": {
+                        "type": "object",
+                        "required": ["class", "sessions"],
+                        "additionalProperties": false,
+                        "properties": {
+                          "class": {
+                            "enum": ["small", "medium", "large", "frontier"]
+                          },
+                          "sessions": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        }
+                      }
+                    },
+                    "effort_suggestions": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Optional in v2 for reports written before it existed. Sessions judged over-provisioned that ran at xhigh or max effort on any event. Absent when no session in the window records an effort."
+                    },
                     "savings": {
                       "type": "array",
                       "items": {

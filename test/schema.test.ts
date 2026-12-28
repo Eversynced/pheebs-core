@@ -186,12 +186,31 @@ describe("the local report schema", () => {
     });
     const priced = report.sections.judgement_signals.model_fit?.priced;
     expect(priced?.savings).toHaveLength(1);
+    expect(priced?.sessions_by_recommended_class).toEqual([{ class: "medium", sessions: 1 }]);
     expect(priced?.cache).toBeDefined();
     expect(priced?.scope_distribution).toBeDefined();
     expect(conforms(report, schema)).toBe(true);
     const bad = JSON.parse(JSON.stringify(report));
-    bad.sections.judgement_signals.model_fit.priced.effort_suggestions = 2;
+    bad.sections.judgement_signals.model_fit.priced.score = 2;
     expect(conforms(bad, schema)).toBe(false);
+    for (const broken of [
+      { class: "medium", sessions: 0 },
+      { class: "huge", sessions: 1 },
+      { class: "medium", sessions: 1, share: 1 },
+    ]) {
+      const wrong = JSON.parse(JSON.stringify(report));
+      wrong.sections.judgement_signals.model_fit.priced.sessions_by_recommended_class = [broken];
+      expect(conforms(wrong, schema)).toBe(false);
+    }
+    for (const [count, valid] of [
+      [0, true],
+      [-1, false],
+      [0.5, false],
+    ] as const) {
+      const some = JSON.parse(JSON.stringify(report));
+      some.sections.judgement_signals.model_fit.priced.effort_suggestions = count;
+      expect(conforms(some, schema)).toBe(valid);
+    }
     const flat = JSON.parse(JSON.stringify(report));
     flat.sections.judgement_signals.model_fit.priced.savings[0].usd = 0;
     expect(conforms(flat, schema)).toBe(false);
