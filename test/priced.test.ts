@@ -168,7 +168,7 @@ describe("pricedFit savings", () => {
     expect(new Set(asked)).toEqual(new Set(["claude-opus-5-5:low", "claude-sonnet-5-5:high"]));
   });
 
-  it("leaves out a session no one sized, or with no task or repair prompt, or an unlisted model", () => {
+  it("leaves out a session no one sized, or with no task or repair prompt, or a model with no class", () => {
     const rows = [
       ask("unsized", 0, "task", "bounded"),
       ask("unsized", 1, "task"),
@@ -181,7 +181,7 @@ describe("pricedFit savings", () => {
     expect(priced(rows)).toMatchObject({ savings: [], unpriced: 0 });
   });
 
-  it("leaves out a session that also ran a model off the table, since its top class is unknown", () => {
+  it("leaves out a session that also ran a model with no class, since its top class is unknown", () => {
     const rows = [
       ask("a", 0, "task", "mechanical"),
       use("a", 1, "claude-opus-5-5"),
