@@ -1,4 +1,4 @@
-import { type Fold, foldSession, unchallenged, wholesaleSessions } from "./judgement.js";
+import { type Fold, foldSession, lineCount, unchallenged, wholesaleSessions } from "./judgement.js";
 import { isoDay, type Timed } from "./repertoire.js";
 import { isRepo, type ViewUnavailable } from "./team.js";
 
@@ -36,13 +36,6 @@ function codebaseOf(session: Timed[]): string | undefined {
     )
     .sort()[0];
 }
-
-const sumLines = (of: Fold[]): number => of.reduce((n, s) => n + s.lines, 0);
-
-const lineCount = (of: Fold[]): UnchallengedCount | undefined => {
-  const total = sumLines(of);
-  return total ? { unchallenged: sumLines(of.filter(unchallenged)), total } : undefined;
-};
 
 const sessionCount = (of: Fold[]): UnchallengedCount | undefined =>
   of.length ? { unchallenged: of.filter(unchallenged).length, total: of.length } : undefined;

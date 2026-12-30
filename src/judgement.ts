@@ -246,10 +246,17 @@ const refinementRatio = (of: Fold[]): number | undefined => {
   return repairs ? sum(of, "refinements") / repairs : undefined;
 };
 
+const sumLines = (of: Fold[]): number => of.reduce((n, s) => n + s.lines, 0);
+
+/** Unchallenged over total AI-written lines; none when there are no lines. */
+export const lineCount = (of: Fold[]): { unchallenged: number; total: number } | undefined => {
+  const total = sumLines(of);
+  return total ? { unchallenged: sumLines(of.filter(unchallenged)), total } : undefined;
+};
+
 const wholesaleShare = (of: Fold[]): number | undefined => {
-  const all = of.reduce((n, s) => n + s.lines, 0);
-  if (all === 0) return undefined;
-  return of.filter(unchallenged).reduce((n, s) => n + s.lines, 0) / all;
+  const lines = lineCount(of);
+  return lines && lines.unchallenged / lines.total;
 };
 
 /** A value over `of` and its weekly trend; the weeks come from each item's `day`. */
