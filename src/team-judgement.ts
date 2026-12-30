@@ -1,8 +1,10 @@
 import { timedRows } from "./judgement.js";
+import type { PriceOptions } from "./priced.js";
 import { type RepairAttribution, type RepairCounts, repairCounts } from "./repair-attribution.js";
 import { bySession, isoDay, type Timed, weekOf } from "./repertoire.js";
 import { buildLocalReport } from "./report.js";
 import type { TeamEvents, TeamOptions, ViewUnavailable } from "./team.js";
+import { type DollarSavings, dollarSavings } from "./team-dollars.js";
 import { type WholesaleWatch, wholesaleWatch } from "./team-wholesale.js";
 import type { JudgementSignals } from "./types.js";
 
@@ -11,6 +13,8 @@ export interface TeamJudgementOptions extends TeamOptions {
   days: number;
   /** Classifier versions whose labels count. The caller owns the list. */
   gatedClassifiers: ReadonlySet<string>;
+  /** Prices for `dollar_savings`; absent means that view is not implemented. */
+  prices?: PriceOptions;
 }
 
 /** The five columns of signals by engineer and the lines of median movement, in this order. */
@@ -58,6 +62,7 @@ export interface TeamJudgementSection {
   signals_by_engineer: SignalsByEngineer | ViewUnavailable;
   median_movement: MedianMovement | ViewUnavailable;
   wholesale_watch: WholesaleWatch | ViewUnavailable;
+  dollar_savings: DollarSavings;
   repair_attribution: TeamRepairAttribution | ViewUnavailable;
 }
 
@@ -85,14 +90,13 @@ export function teamJudgement(
     };
   });
   const named = developers.filter((d) => !d.withheld);
+  const histories = named.map((d) => d.history);
   return {
     enabled: true,
     signals_by_engineer: signalsByEngineer(developers),
     median_movement: medianMovement(named, report),
-    wholesale_watch: wholesaleWatch(
-      named.map((d) => d.history),
-      options,
-    ),
+    wholesale_watch: wholesaleWatch(histories, options),
+    dollar_savings: dollarSavings(histories, options),
     repair_attribution: teamRepair(named),
   };
 }
@@ -116,7 +120,7 @@ interface Developer {
   repair: RepairCounts;
   /** Sessions that ended in the window, each in time order. */
   sessions: Timed[][];
-  /** Every session, for the views that compare windows. */
+  /** Every session, not only the ones that ended in the window. */
   history: Timed[][];
 }
 

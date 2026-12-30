@@ -19,6 +19,7 @@ export { buildLocalReport, REPORT_SCHEMA_VERSION } from "./report.js";
 export { GATED_SHIP_SEQUENCE } from "./ship-sequence.js";
 export type { TeamEvents, TeamOptions, ViewUnavailable } from "./team.js";
 export { discloses } from "./team.js";
+export type { ClassCount, DollarCoverage, DollarSavings } from "./team-dollars.js";
 export type {
   MedianMovement,
   SignalKey,
