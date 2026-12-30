@@ -1,7 +1,16 @@
-import { CLASSES, foldFit, type ModelClass, type SessionFit, verdictOf } from "./model-fit.js";
+import {
+  CANDIDATE_MODELS,
+  CLASSES,
+  foldFit,
+  largestRank,
+  type ModelClass,
+  type SessionFit,
+  verdictOf,
+} from "./model-fit.js";
 import {
   BASIS,
-  candidates,
+  byClass,
+  type ClassCount,
   cents,
   costOf,
   type PriceOptions,
@@ -11,10 +20,7 @@ import {
 } from "./priced.js";
 import { field, isoDay, type Timed } from "./repertoire.js";
 
-export interface ClassCount {
-  class: ModelClass;
-  sessions: number;
-}
+export type { ClassCount };
 
 export interface DollarCoverage {
   complete: number;
@@ -55,23 +61,22 @@ function read(s: SessionFit, pricer: Pricer): Reading {
   let opportunity = 0;
   if (verdict === "over_provisioned") {
     // The first candidate is the class the work was sized for, priced high as `pricedFit` does.
-    const cheaper = pricer(candidates(s)[0], s.day, total(s.tokens.values()), "high");
+    const cheaper = pricer(
+      CANDIDATE_MODELS[CLASSES[s.widest]],
+      s.day,
+      total(s.tokens.values()),
+      "high",
+    );
     if (cheaper === undefined) return "unpriced";
     opportunity = spend - cheaper;
   }
   return {
     spend,
     opportunity,
-    actual: CLASSES[s.ranks.reduce((a, b) => Math.max(a, b))],
+    actual: CLASSES[largestRank(s)],
     asSized: CLASSES[s.widest],
   };
 }
-
-const byClass = (of: ModelClass[]): ClassCount[] =>
-  CLASSES.flatMap((c) => {
-    const sessions = of.filter((x) => x === c).length;
-    return sessions ? [{ class: c, sessions }] : [];
-  });
 
 /**
  * The model-fit gap across the team in dollars, always beside how much of the team's work it covers.

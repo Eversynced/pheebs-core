@@ -90,18 +90,13 @@ export function teamJudgement(
     };
   });
   const named = developers.filter((d) => !d.withheld);
+  const histories = named.map((d) => d.history);
   return {
     enabled: true,
     signals_by_engineer: signalsByEngineer(developers),
     median_movement: medianMovement(named, report),
-    wholesale_watch: wholesaleWatch(
-      named.map((d) => d.history),
-      options,
-    ),
-    dollar_savings: dollarSavings(
-      named.map((d) => d.history),
-      options,
-    ),
+    wholesale_watch: wholesaleWatch(histories, options),
+    dollar_savings: dollarSavings(histories, options),
     repair_attribution: teamRepair(named),
   };
 }

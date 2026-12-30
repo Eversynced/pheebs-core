@@ -198,6 +198,9 @@ export function foldFit(events: Timed[], gated: ReadonlySet<string>): SessionFit
   return fold;
 }
 
+/** The rank of the biggest model the session used. */
+export const largestRank = (s: SessionFit): number => s.ranks.reduce((a, b) => Math.max(a, b));
+
 // Over when any model ran above the work, since one of them was more than it needed; under only
 // when every model ran below it.
 export function verdictOf(s: SessionFit): Verdict | undefined {

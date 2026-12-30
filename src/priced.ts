@@ -4,6 +4,7 @@ import {
   CLASSES,
   foldFit,
   judgedVerdict,
+  largestRank,
   type ModelClass,
   recommendedClass,
   SCOPES,
@@ -50,7 +51,7 @@ export interface PricedFit {
    * The sessions model fit judges, by the class their largest scope was worth. No price is
    * needed. A class with no session has no row, and the key is omitted when none was judged.
    */
-  sessions_by_recommended_class?: { class: ModelClass; sessions: number }[];
+  sessions_by_recommended_class?: ClassCount[];
   /**
    * Sessions judged over-provisioned that also ran at `xhigh` or `max` effort on any event. No
    * price is needed. Omitted when no session in the window records an effort, so 0 is measured.
@@ -73,6 +74,11 @@ export interface PricedFit {
   cache?: { hit_share?: number; share_of_cost?: number };
   scope_distribution?: { scope: TaskScope; prompts: number }[];
   price_data: { as_of: string; stale: boolean };
+}
+
+export interface ClassCount {
+  class: ModelClass;
+  sessions: number;
 }
 
 const ZERO: TokenCounts = { input: 0, output: 0, cache_read: 0, cache_write: 0 };
@@ -125,10 +131,9 @@ const cacheOnly = (t: TokenCounts): TokenCounts => ({
 // The classes a session could have run on instead: below the biggest model it used, and no lower
 // than its work needed. Only a session whose every prompt is sized and every model has a class has
 // either bound.
-export function candidates(s: SessionFit): string[] {
+function candidates(s: SessionFit): string[] {
   if (!s.sized || s.widest === undefined || s.offTable || s.tokens.size === 0) return [];
-  const ran = s.ranks.reduce((a, b) => Math.max(a, b));
-  return CLASSES.slice(s.widest, ran).map((c) => CANDIDATE_MODELS[c]);
+  return CLASSES.slice(s.widest, largestRank(s)).map((c) => CANDIDATE_MODELS[c]);
 }
 
 function savingsOf(sessions: SessionFit[], pricer: Pricer) {
@@ -186,12 +191,15 @@ function cacheOf(all: SessionFit[], pricer: Pricer): PricedFit["cache"] {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-function classesOf(all: SessionFit[]): PricedFit["sessions_by_recommended_class"] {
-  const recommended = all.map(recommendedClass);
-  const out = CLASSES.flatMap((cls) => {
-    const sessions = recommended.filter((c) => c === cls).length;
+/** Sessions per class, smallest class first; a class with none has no row. */
+export const byClass = (of: (ModelClass | undefined)[]): ClassCount[] =>
+  CLASSES.flatMap((cls) => {
+    const sessions = of.filter((c) => c === cls).length;
     return sessions ? [{ class: cls, sessions }] : [];
   });
+
+function classesOf(all: SessionFit[]): PricedFit["sessions_by_recommended_class"] {
+  const out = byClass(all.map(recommendedClass));
   return out.length > 0 ? out : undefined;
 }
 
