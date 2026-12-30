@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.6.0](https://github.com/Eversynced/pheebs-core/compare/pheebs-core-v0.5.0...pheebs-core-v0.6.0) (2026-12-30)
+
+
+### Features
+
+* add the team judgement views ([144a685](https://github.com/Eversynced/pheebs-core/commit/144a6852b1dad5a80a417ecfb118be02b9192969))
+* build the team judgement views from each developer's own report ([d3d638e](https://github.com/Eversynced/pheebs-core/commit/d3d638edbae8e088aebdfd4b8db27b4224dd5a45))
+* build the team repertoire views from each developer's own rows ([06bc211](https://github.com/Eversynced/pheebs-core/commit/06bc2112175bdb8b238a229645a138b83bff2594))
+* compute the recommended class split and effort suggestions locally ([febc809](https://github.com/Eversynced/pheebs-core/commit/febc809c725a6dbbd47a921886eceed20383a03f))
+* count judged sessions by recommended class ([1f75306](https://github.com/Eversynced/pheebs-core/commit/1f753061a38bde7b8a466ef47de182fc7a3cfe52))
+* suggest lower effort for over-provisioned sessions ([21fb627](https://github.com/Eversynced/pheebs-core/commit/21fb627ab5116f4ff1776a70df2cf8de033e40ee))
+
+
+### Bug Fixes
+
+* count every named developer's repair-heavy sessions in the team sum ([4ac14d0](https://github.com/Eversynced/pheebs-core/commit/4ac14d0e903e8f0807c12e500c505aeec17a728c))
+* count every withheld developer in the team signals, whatever the window ([ef59dc4](https://github.com/Eversynced/pheebs-core/commit/ef59dc451b671dce015c4ac1d4995f192de61ac0))
+* count only developers who add to the repair sum toward disclosure ([700dfc9](https://github.com/Eversynced/pheebs-core/commit/700dfc9ccf77946cd48b1a75f3f83ffba25d9b4c))
+* ignore inherited keys when looking up a harness in the repertoire ([875076d](https://github.com/Eversynced/pheebs-core/commit/875076df484e57d51f6e8d6615ee96ce7c433b32))
+* ignore inherited keys when looking up a harness in the repertoire ([9470f4e](https://github.com/Eversynced/pheebs-core/commit/9470f4e18ab9a7065f4192e7b58d01e7ed2db64c))
+* leave withheld developers out of the team repair sum ([880b85f](https://github.com/Eversynced/pheebs-core/commit/880b85f227939a7f9277ce0b586fb41dcfec0a94))
+* **model-fit:** class an unlisted Claude model by its family ([842d7fe](https://github.com/Eversynced/pheebs-core/commit/842d7fe1d9aec6c8799d85fd8c1fae772d58a420))
+* **model-fit:** class an unlisted Claude model by its family ([843f10a](https://github.com/Eversynced/pheebs-core/commit/843f10a739df4281a35df203d540a73246949b4c))
+* read a Windows developer in the team views as their own report does ([88d0c04](https://github.com/Eversynced/pheebs-core/commit/88d0c042711cb4744cac5525222da96dabc48d87))
+* withhold team repair attribution when nobody adds to the sum ([978b7c8](https://github.com/Eversynced/pheebs-core/commit/978b7c83681e0cbe68710e1593e96d9c0d1b7c19))
+
+
+### Performance Improvements
+
+* group a developer's sessions by week without copying ([47e4c9c](https://github.com/Eversynced/pheebs-core/commit/47e4c9c0a3ae722547612471c46bda118cb008cf))
+
 ## [0.5.0](https://github.com/Eversynced/pheebs-core/compare/pheebs-core-v0.4.0...pheebs-core-v0.5.0) (2026-12-21)
 
 
