@@ -123,7 +123,7 @@ const cacheOnly = (t: TokenCounts): TokenCounts => ({
 });
 
 // The classes a session could have run on instead: below the biggest model it used, and no lower
-// than its work needed. Only a session whose every prompt is sized and every model is listed has
+// than its work needed. Only a session whose every prompt is sized and every model has a class has
 // either bound.
 function candidates(s: SessionFit): string[] {
   if (!s.sized || s.widest === undefined || s.offTable || s.tokens.size === 0) return [];

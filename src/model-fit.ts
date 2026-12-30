@@ -23,19 +23,29 @@ export const SCOPES: readonly TaskScope[] = [
   "open_ended",
 ];
 
-// A release is added as its own row beside the one it replaces, so it inherits that class.
+// A row here wins over the family in the name, so a release that breaks from its family can be listed.
 const MODEL_CLASSES: ReadonlyMap<string, ModelClass> = new Map([
   ["claude-fable-5-1", "frontier"],
   ["claude-fable-5-2", "frontier"],
   ["claude-opus-5", "large"],
   ["claude-opus-5-5", "large"],
+  ["claude-opus-5-6", "large"],
   ["claude-sonnet-5", "medium"],
   ["claude-sonnet-5-5", "medium"],
+  ["claude-sonnet-5-6", "medium"],
   ["claude-haiku-4-5", "small"],
   ["claude-haiku-5-5", "small"],
 ]);
 
-// The model a cheaper-class suggestion is priced as: the newest of each class.
+const FAMILY = /^claude-(opus|sonnet|haiku|fable)(-|$)/;
+const FAMILY_CLASSES: Readonly<Record<string, ModelClass>> = {
+  haiku: "small",
+  sonnet: "medium",
+  opus: "large",
+  fable: "frontier",
+};
+
+// The model a cheaper-class suggestion is priced as, one per class.
 export const CANDIDATE_MODELS: Readonly<Record<ModelClass, string>> = {
   small: "claude-haiku-5-5",
   medium: "claude-sonnet-5-5",
@@ -44,12 +54,14 @@ export const CANDIDATE_MODELS: Readonly<Record<ModelClass, string>> = {
 };
 
 /**
- * The class of a model id, or undefined for one the table does not list. The id is read the way the
- * repertoire reads it, so one model's spellings are one model.
+ * The class of a model id: the table's, else its Claude family's, else undefined. The id is read the
+ * way the repertoire reads it, so one model's spellings are one model.
  */
 export function modelClass(model: string): ModelClass | undefined {
   const id = canonicalModel(model);
-  return id === undefined ? undefined : MODEL_CLASSES.get(id);
+  if (id === undefined) return undefined;
+  const family = FAMILY.exec(id)?.[1];
+  return MODEL_CLASSES.get(id) ?? (family ? FAMILY_CLASSES[family] : undefined);
 }
 
 /**
@@ -63,7 +75,7 @@ export interface ModelFitUnavailable {
 /**
  * Whether the models a session ran on matched the size of its work. `sessions` is the denominator:
  * the sessions that could be judged. `undecided` counts sessions whose prompts were all sized but
- * that could not be judged (no usage rows, no task or repair prompt, or a model off the table).
+ * that could not be judged (no usage rows, no task or repair prompt, or a model with no class).
  * `unsized` counts every other session in the window: one with a prompt no gated classifier sized,
  * or with no labeled prompt at all. Neither is ever read as a miss, and the split, `undecided` and
  * `unsized` add up to every session in the window.

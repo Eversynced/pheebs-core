@@ -50,7 +50,7 @@ Commits follow [conventional commits](https://www.conventionalcommits.org/); rel
 | Labels | Every prompt carries a gated label: a `classifier_version` in `gatedClassifiers` and a `prompt_intent`, and there is at least one. | The session counts in `unsized`. |
 | Scope | Every `task` and `repair` prompt carries one of the four scopes, and at least one such prompt exists. `unclassified` is a label the classifier returns on purpose: it needs no scope and sizes nothing. | A missing scope counts in `unsized`; no such prompt, in `undecided`. |
 | Usage present | At least one `session_token_usage` row with a model. | `undecided`. |
-| Model known | Every model that ran has a class in core's table, read through its canonical name. | `undecided`. |
+| Model known | Every model that ran has a class, read through its canonical name: its row in core's table, else its Claude family (`claude-haiku-*` small, `claude-sonnet-*` medium, `claude-opus-*` large, `claude-fable-*` frontier). | `undecided`. |
 
 A session that fails Labels, or has a `task` or `repair` prompt with no scope, counts in `unsized` whatever else it lacks. When no session in the window has a gated label, or none has usage, `model_fit` is unavailable with `needs_classifier_gate` or `no_usage`, and nothing is counted.
 

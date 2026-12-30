@@ -57,9 +57,27 @@ describe("modelClass", () => {
     expect(modelClass("claude-sonnet-5-5-20260101[1m]")).toBe("medium");
   });
 
-  it("gives no class to a model the table does not list, by guesswork or otherwise", () => {
+  it("classes a Claude model the table does not list by its family", () => {
+    expect(
+      [
+        "claude-fable-9",
+        "claude-opus-9",
+        "claude-sonnet-9",
+        "claude-haiku-9",
+        "claude-opus",
+        "claude-opus-9-20270101[1m]",
+      ].map(modelClass),
+    ).toEqual(["frontier", "large", "medium", "small", "large", "large"]);
+    expect(modelClass("claude-sonnet-5-6")).toBe("medium");
+    expect(modelClass("claude-opus-5-6")).toBe("large");
+  });
+
+  it("gives no class to a model outside the table and the Claude families", () => {
     expect(modelClass("gpt-5-codex")).toBeUndefined();
-    expect(modelClass("claude-opus-9")).toBeUndefined();
+    expect(modelClass("claude-nova-1")).toBeUndefined();
+    expect(modelClass("claude-opusplan")).toBeUndefined();
+    expect(modelClass("claude-4-opus")).toBeUndefined();
+    expect(modelClass("us.anthropic.claude-opus-9")).toBeUndefined();
     expect(modelClass("default")).toBeUndefined();
     expect(modelClass("")).toBeUndefined();
   });
@@ -123,7 +141,15 @@ describe("modelFit", () => {
     expect(fitOf(rows)).toMatchObject({ split: { fit: 1, over_provisioned: 1, under_powered: 0 } });
   });
 
-  it("leaves a session with no usage, no sized prompt or an unlisted model undecided, never a miss", () => {
+  it("judges a session on an unlisted Claude model by its family, and not one of an unknown family", () => {
+    const rows = [
+      ...run("family", task("cross_cutting"), usage("claude-opus-9")),
+      ...run("unknown", task("cross_cutting"), usage("claude-nova-1")),
+    ];
+    expect(fitOf(rows)).toMatchObject({ sessions: 1, split: { fit: 1 }, undecided: 1 });
+  });
+
+  it("leaves a session with no usage, no sized prompt or a model with no class undecided, never a miss", () => {
     const rows = [
       ...run("ok", task("bounded"), usage("claude-sonnet-5-5")),
       ...run("no-usage", task("bounded")),
