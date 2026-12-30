@@ -273,14 +273,13 @@ const ARTIFACT_NAMES = new Map([
   ["plugin_enabled", "Plugins"],
 ]);
 
-// A repo is one a session worked in, so a scan of a checkout nobody opened adds no repo.
-
 const codebaseOf = (row: Row) => field(row, "codebase") ?? "";
 
 function repoStats(
   cohort: Developer[],
   withheld: TeamOptions["withheld"],
 ): Pick<TeamStats, "repos" | "artifact_types" | "mcp_repos_in_use"> {
+  // A repo is one a session worked in, so a scan of a checkout nobody opened adds no repo.
   const repos = new Set(
     cohort.flatMap((d) => d.rows.filter(inSession).map(codebaseOf)).filter(isRepo),
   );

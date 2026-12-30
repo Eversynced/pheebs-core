@@ -351,8 +351,7 @@ export function labelSignals(rows: readonly unknown[], options: LabelSignalOptio
 }
 
 /**
- * The sessions wholesale accept is read over, out of a window's sessions. None when not one of them
- * has a gated label, since that window was not measured.
+ * Empty when no session has a gated label: that window was not measured.
  */
 export function wholesaleSessions<T extends Fold>(sessions: T[]): T[] {
   if (!sessions.some((s) => s.labeled > 0)) return [];

@@ -27,8 +27,8 @@ interface Read extends Fold {
   codebase: string | undefined;
 }
 
-// Text only, so nothing inside a malformed value reaches the report. The least name, so one session
-// is never split between repos.
+// Text only, so nothing inside a malformed value reaches the report. The least name wins, so one
+// session is never split between repos.
 function codebaseOf(session: Timed[]): string | undefined {
   return session
     .flatMap(({ row }) =>
@@ -66,8 +66,7 @@ function byRepo(sessions: Read[]): NonNullable<WholesaleWatch["by_repo"]> {
 }
 
 /**
- * Unchallenged AI output across the team, this window against the one before. It is handed named
- * developers only, so no figure and no availability here depends on a withheld one.
+ * It is handed named developers only, so no figure and no availability here depends on a withheld one.
  */
 export function wholesaleWatch(
   histories: Timed[][][],
@@ -78,7 +77,7 @@ export function wholesaleWatch(
   }: { days: number; today: Date; gatedClassifiers: ReadonlySet<string> },
 ): WholesaleWatch | ViewUnavailable {
   const dayBack = (n: number) => isoDay(new Date(today.getTime() - n * 86_400_000));
-  // The window runs from `days` back through today, so the one before is a day longer than `days`.
+  // Both ends count, so each window is `days + 1` days.
   const since = dayBack(days);
   const beforeSince = dayBack(2 * days + 1);
 

@@ -31,12 +31,10 @@ const edit = (lines: number): Step => [
 ];
 const test: Step = ["tool_use_completed", { tool_intent: "test_run" }];
 
-// Shipped unchallenged, or checked before it shipped.
 const accepted = (id: string, day: string, repo: string | undefined, lines: number) =>
   session(id, day, repo, prompt("task"), edit(lines), prompt("approval"));
 const checked = (id: string, day: string, repo: string | undefined, lines: number) =>
   session(id, day, repo, prompt("task"), edit(lines), test, prompt("approval"));
-// A check was asked for after an edit and none ran.
 const asked = (id: string, day: string, repo: string, lines: number) =>
   session(
     id,
@@ -93,7 +91,7 @@ describe("teamJudgement wholesale_watch", () => {
     const named = {
       al: [...accepted("a1", NOW, "acme/web", 30), ...accepted("a0", BEFORE, "acme/web", 7)],
     };
-    // Inside one window length and outside the other.
+    // Dated so that moving `days` from 10 to 18 moves them between windows.
     const theirs = [
       ...asked("c1", "2026-10-06", "acme/secret", 100),
       ...accepted("c2", "2026-09-20", "acme/secret", 50),
