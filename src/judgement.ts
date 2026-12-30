@@ -227,7 +227,7 @@ const lastWordCarriesNoChallenge = (s: Fold): boolean =>
 const endsQuietly = (s: Fold): boolean =>
   lastWordCarriesNoChallenge(s) || s.lastPromptAt <= s.lastEditAt;
 
-const unchallenged = (s: Fold): boolean =>
+export const unchallenged = (s: Fold): boolean =>
   s.pushbacks === 0 &&
   s.interrupts === 0 &&
   s.repairs === 0 &&
@@ -246,10 +246,17 @@ const refinementRatio = (of: Fold[]): number | undefined => {
   return repairs ? sum(of, "refinements") / repairs : undefined;
 };
 
+const sumLines = (of: Fold[]): number => of.reduce((n, s) => n + s.lines, 0);
+
+/** Unchallenged over total AI-written lines; none when there are no lines. */
+export const lineCount = (of: Fold[]): { unchallenged: number; total: number } | undefined => {
+  const total = sumLines(of);
+  return total ? { unchallenged: sumLines(of.filter(unchallenged)), total } : undefined;
+};
+
 const wholesaleShare = (of: Fold[]): number | undefined => {
-  const all = of.reduce((n, s) => n + s.lines, 0);
-  if (all === 0) return undefined;
-  return of.filter(unchallenged).reduce((n, s) => n + s.lines, 0) / all;
+  const lines = lineCount(of);
+  return lines && lines.unchallenged / lines.total;
 };
 
 /** A value over `of` and its weekly trend; the weeks come from each item's `day`. */
@@ -343,10 +350,18 @@ export function labelSignals(rows: readonly unknown[], options: LabelSignalOptio
   return countedSignals(inWindow, labeled);
 }
 
-function wholesaleAccept(sessions: Fold[]): WholesaleAccept | Unavailable {
-  const accepted = sessions.filter(
+/**
+ * Empty when no session has a gated label: that window was not measured.
+ */
+export function wholesaleSessions<T extends Fold>(sessions: T[]): T[] {
+  if (!sessions.some((s) => s.labeled > 0)) return [];
+  return sessions.filter(
     (s) => s.hasCountedLine && s.tool === "claude_code" && (s.labeled > 0 || s.unlabeled === 0),
   );
+}
+
+function wholesaleAccept(sessions: Fold[]): WholesaleAccept | Unavailable {
+  const accepted = wholesaleSessions(sessions);
   const share = signal(accepted, "share", wholesaleShare);
   if (!("value" in share)) return share;
   return {

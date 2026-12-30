@@ -12,7 +12,13 @@ import {
   unplacedCompetencies,
   windowStart,
 } from "./repertoire.js";
-import { discloses, type TeamEvents, type TeamOptions, type ViewUnavailable } from "./team.js";
+import {
+  discloses,
+  isRepo,
+  type TeamEvents,
+  type TeamOptions,
+  type ViewUnavailable,
+} from "./team.js";
 
 /** Per competency, how many of the cohort sit in each state; each row sums to the cohort. */
 export interface AdoptionFunnel {
@@ -267,16 +273,13 @@ const ARTIFACT_NAMES = new Map([
   ["plugin_enabled", "Plugins"],
 ]);
 
-// A repo is one a session worked in, so a scan of a checkout nobody opened adds no repo.
-const isRepo = (codebase: string) =>
-  codebase !== "" && codebase !== "unknown" && !codebase.startsWith("local/");
-
 const codebaseOf = (row: Row) => field(row, "codebase") ?? "";
 
 function repoStats(
   cohort: Developer[],
   withheld: TeamOptions["withheld"],
 ): Pick<TeamStats, "repos" | "artifact_types" | "mcp_repos_in_use"> {
+  // A repo is one a session worked in, so a scan of a checkout nobody opened adds no repo.
   const repos = new Set(
     cohort.flatMap((d) => d.rows.filter(inSession).map(codebaseOf)).filter(isRepo),
   );

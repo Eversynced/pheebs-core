@@ -40,3 +40,7 @@ export function discloses(
     return hidden !== 1;
   });
 }
+
+/** Whether a codebase id names one shared repo: a local folder name can match between strangers. */
+export const isRepo = (codebase: string): boolean =>
+  codebase !== "" && codebase !== "unknown" && !codebase.startsWith("local/");
