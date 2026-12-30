@@ -120,7 +120,7 @@ interface Developer {
   repair: RepairCounts;
   /** Sessions that ended in the window, each in time order. */
   sessions: Timed[][];
-  /** Every session, for the views that compare windows. */
+  /** Every session, not only the ones that ended in the window. */
   history: Timed[][];
 }
 

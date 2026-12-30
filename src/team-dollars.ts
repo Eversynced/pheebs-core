@@ -50,8 +50,8 @@ interface Priced {
 
 type Reading = Priced | Exclude<keyof DollarCoverage, "complete">;
 
-// The buckets are tried in this order, so a gap in what arrived is reported before one in the
-// caller's prices.
+// The buckets are tried in this order, so missing telemetry or size is reported before a model that
+// cannot be judged or priced.
 function read(s: SessionFit, pricer: Pricer): Reading {
   if (!s.hasUsage) return "no_telemetry";
   if (!s.sized || s.widest === undefined) return "incomplete";
@@ -60,7 +60,7 @@ function read(s: SessionFit, pricer: Pricer): Reading {
   if (verdict === undefined || spend === undefined) return "unpriced";
   let opportunity = 0;
   if (verdict === "over_provisioned") {
-    // The first candidate is the class the work was sized for, priced high as `pricedFit` does.
+    // Priced high so a tiered model's saving is a lower bound.
     const cheaper = pricer(
       CANDIDATE_MODELS[CLASSES[s.widest]],
       s.day,
@@ -79,7 +79,6 @@ function read(s: SessionFit, pricer: Pricer): Reading {
 }
 
 /**
- * The model-fit gap across the team in dollars, always beside how much of the team's work it covers.
  * It is handed named developers only, so no figure and no availability here depends on a withheld
  * one.
  */

@@ -49,7 +49,6 @@ const use = (id: string, model: string, day?: string) =>
     },
     day,
   );
-// One sized prompt and the model that ran it.
 const ran = (id: string, scope: string, model: string, day?: string) => [
   ask(id, scope, day),
   use(id, model, day),
@@ -154,7 +153,7 @@ describe("teamJudgement dollar_savings", () => {
 
   it("puts a session in the first bucket it fails", () => {
     const only_ = (rows: Fields[]) => savings({ al: rows });
-    // No usage beats no label; no scope beats an unknown model.
+    // No usage beats no scope; no scope beats an unknown model.
     expect(only_([ask("a1")])).toMatchObject({ coverage: coverage(0, 0, 1) });
     expect(only_([ask("a2"), use("a2", "mystery-model")])).toMatchObject({
       coverage: coverage(0, 1),
