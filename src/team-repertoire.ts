@@ -116,7 +116,12 @@ function readDeveloper(handle: string, rows: readonly unknown[], options: TeamOp
     const at = Date.parse(field(value as Row, "timestamp") ?? "");
     return Number.isFinite(at) && isoDay(new Date(at)) >= since;
   });
-  const own = repertoireSection([...rows], options.today, options.windows?.(handle));
+  const own = repertoireSection(
+    [...rows],
+    options.today,
+    options.windows?.(handle),
+    options.clientVersions?.(handle),
+  );
   return {
     handle,
     withheld: options.withheld(handle),

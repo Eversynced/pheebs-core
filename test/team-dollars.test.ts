@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Pricer } from "../src/priced.js";
+import { teamSince } from "../src/team.js";
 import { teamJudgement } from "../src/team-judgement.js";
 
 const TODAY = new Date("2026-10-19T12:00:00Z");
@@ -17,7 +18,13 @@ const pricer: Pricer = (model, _day, t) => {
   return p && (t.input * p[0] + t.output * p[1]) / 1e6;
 };
 const prices = { pricer, asOf: "2026-10-10" };
-const base = { days: 10, today: TODAY, gatedClassifiers: new Set(["cb-test"]), prices };
+const base = {
+  days: 10,
+  today: TODAY,
+  since: teamSince(10, TODAY),
+  gatedClassifiers: new Set(["cb-test"]),
+  prices,
+};
 
 type Fields = Record<string, unknown>;
 const ev = (id: string, i: number, event: string, fields: Fields, day = DAY): Fields => ({

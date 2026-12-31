@@ -23,6 +23,8 @@ const report = buildLocalReport(events, { days: 30, today: new Date(), windows: 
 | `GATED_SHIP_SEQUENCE` | The regex a reader applies to a `command_sequence` to find a test-gated ship. |
 | Types | `LocalReport`, `RepertoireSection`, `JudgementSignals`, `ReportOptions`, `Competency`, and the state types. |
 
+For a team, fetch every developer's events from `teamSince(days, today)`, the first day the team views read, and pass that day as `since`. Pass `clientVersions(handle)` too: each client version a developer ever ran and the day it was first seen, so the 28-day check does not depend on how far back the events go.
+
 `events` is untrusted input: a row of the wrong shape is skipped, never thrown on. The same events and options always give the same report, byte for byte. The input is not changed.
 
 ## Privacy

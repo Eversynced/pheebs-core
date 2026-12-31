@@ -1,3 +1,22 @@
+import { type ClientVersion, isoDay, windowStart } from "./repertoire.js";
+
+/**
+ * The oldest day a team report can ask for, counted back from `today`. A midnight between the
+ * roster and the last events page still fits the server's 367-day limit.
+ */
+export const MAX_HISTORY_DAYS = 366;
+
+/**
+ * First UTC day of the events a team report over `days` reads: the earliest of the window before
+ * this one (wholesale watch) and the model's 28-day window (repertoire), capped at
+ * MAX_HISTORY_DAYS. The caller sends it as `since` on every events page.
+ */
+export function teamSince(days: number, today: Date): string {
+  const back = Math.min(2 * days + 1, MAX_HISTORY_DAYS);
+  const windowBefore = isoDay(new Date(today.getTime() - back * 86_400_000));
+  return [windowBefore, windowStart(today)].sort()[0];
+}
+
 /**
  * Each developer's own rows, keyed by the handle the team report names them by. Every key is in the
  * cohort, with rows or with none: a developer with no rows in the window still counts, as
@@ -19,6 +38,17 @@ export interface TeamOptions {
    * because events carry no platform. Defaults to nobody.
    */
   windows?: (developer: string) => boolean;
+  /**
+   * First UTC day the events cover: what the caller fetched from. The wholesale watch leaves the
+   * window before this one out when it starts earlier, rather than read it short.
+   */
+  since: string;
+  /**
+   * Each developer's client versions with the day each was first seen, over all their history
+   * rather than only the fetched rows, so the 28-day observability check does not depend on how
+   * far back the events go. Merged with what the rows show, earliest day winning. Defaults to none.
+   */
+  clientVersions?: (developer: string) => readonly ClientVersion[];
 }
 
 export interface ViewUnavailable {

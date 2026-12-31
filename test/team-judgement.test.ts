@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { repairAttribution } from "../src/repair-attribution.js";
 import { buildLocalReport } from "../src/report.js";
+import { teamSince } from "../src/team.js";
 import { teamJudgement } from "../src/team-judgement.js";
 
 const TODAY = new Date("2026-10-19T12:00:00Z");
 const GATED = new Set(["cb-test"]);
-const base = { days: 30, today: TODAY, gatedClassifiers: GATED };
+const base = { days: 30, today: TODAY, since: teamSince(30, TODAY), gatedClassifiers: GATED };
 const KEYS = [
   "verification_coverage",
   "pushback_rate",

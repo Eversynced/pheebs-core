@@ -15,10 +15,11 @@ export type { PriceBound, PricedFit, PriceOptions, Pricer, TokenCounts } from ".
 export { pricedFit } from "./priced.js";
 export type { RepairAttribution, RepairReading } from "./repair-attribution.js";
 export { repairAttribution } from "./repair-attribution.js";
+export type { ClientVersion } from "./repertoire.js";
 export { buildLocalReport, REPORT_SCHEMA_VERSION } from "./report.js";
 export { GATED_SHIP_SEQUENCE } from "./ship-sequence.js";
 export type { TeamEvents, TeamOptions, ViewUnavailable } from "./team.js";
-export { discloses } from "./team.js";
+export { discloses, MAX_HISTORY_DAYS, teamSince } from "./team.js";
 export type { ClassCount, DollarCoverage, DollarSavings } from "./team-dollars.js";
 export type {
   MedianMovement,

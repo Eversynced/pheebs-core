@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { teamSince } from "../src/team.js";
 import { teamJudgement } from "../src/team-judgement.js";
 
 const TODAY = new Date("2026-10-19T12:00:00Z");
@@ -55,7 +56,13 @@ const watch = (
   team: Record<string, Fields[]>,
   withheld: (d: string) => boolean = nobody,
   days = base.days,
-) => teamJudgement(new Map(Object.entries(team)), { ...base, days, withheld }).wholesale_watch;
+) =>
+  teamJudgement(new Map(Object.entries(team)), {
+    ...base,
+    days,
+    since: teamSince(days, TODAY),
+    withheld,
+  }).wholesale_watch;
 
 const UNAVAILABLE = { enabled: false, reason: "insufficient_data" };
 
