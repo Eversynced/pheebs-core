@@ -1,6 +1,6 @@
 import { type Fold, foldSession, lineCount, unchallenged, wholesaleSessions } from "./judgement.js";
 import { isoDay, type Timed } from "./repertoire.js";
-import { isRepo, type ViewUnavailable } from "./team.js";
+import { isRepo, type ViewUnavailable, windowBeforeDaysBack } from "./team.js";
 
 export interface UnchallengedCount {
   unchallenged: number;
@@ -80,7 +80,7 @@ export function wholesaleWatch(
   const dayBack = (n: number) => isoDay(new Date(today.getTime() - n * 86_400_000));
   // Both ends count, so each window is `days + 1` days.
   const since = dayBack(days);
-  const beforeSince = dayBack(2 * days + 1);
+  const beforeSince = dayBack(windowBeforeDaysBack(days));
   const coversBefore = fetchedSince <= beforeSince;
 
   const developers = histories.map((history) => {

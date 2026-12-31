@@ -1,18 +1,21 @@
 import { type ClientVersion, isoDay, windowStart } from "./repertoire.js";
 
 /**
- * The oldest day a team report can ask for, counted back from `today`. A midnight between the
- * roster and the last events page still fits the server's 367-day limit.
+ * The oldest day a team report can ask for, counted back from `today`. A caller that refuses a
+ * `since` older than 367 days still accepts it when midnight passes mid-fetch.
  */
 export const MAX_HISTORY_DAYS = 366;
+
+/** Days back to the first day of the window before the last `days`, both ends counted. */
+export const windowBeforeDaysBack = (days: number): number => 2 * days + 1;
 
 /**
  * First UTC day of the events a team report over `days` reads: the earliest of the window before
  * this one (wholesale watch) and the model's 28-day window (repertoire), capped at
- * MAX_HISTORY_DAYS. The caller sends it as `since` on every events page.
+ * MAX_HISTORY_DAYS. The caller fetches from it and passes it as `since`.
  */
 export function teamSince(days: number, today: Date): string {
-  const back = Math.min(2 * days + 1, MAX_HISTORY_DAYS);
+  const back = Math.min(windowBeforeDaysBack(days), MAX_HISTORY_DAYS);
   const windowBefore = isoDay(new Date(today.getTime() - back * 86_400_000));
   return [windowBefore, windowStart(today)].sort()[0];
 }
