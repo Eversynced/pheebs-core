@@ -1,4 +1,3 @@
-// Target: test/team-history.test.ts
 import { describe, expect, it } from "vitest";
 import { repertoireSection } from "../src/repertoire.js";
 import { MAX_HISTORY_DAYS, teamSince } from "../src/team.js";
