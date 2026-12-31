@@ -1,6 +1,6 @@
 import { type Fold, foldSession, lineCount, unchallenged, wholesaleSessions } from "./judgement.js";
 import { isoDay, type Timed } from "./repertoire.js";
-import { isRepo, type ViewUnavailable } from "./team.js";
+import { isRepo, type ViewUnavailable, windowBeforeDaysBack } from "./team.js";
 
 export interface UnchallengedCount {
   unchallenged: number;
@@ -74,12 +74,14 @@ export function wholesaleWatch(
     days,
     today,
     gatedClassifiers,
-  }: { days: number; today: Date; gatedClassifiers: ReadonlySet<string> },
+    since: fetchedSince,
+  }: { days: number; today: Date; gatedClassifiers: ReadonlySet<string>; since: string },
 ): WholesaleWatch | ViewUnavailable {
   const dayBack = (n: number) => isoDay(new Date(today.getTime() - n * 86_400_000));
   // Both ends count, so each window is `days + 1` days.
   const since = dayBack(days);
-  const beforeSince = dayBack(2 * days + 1);
+  const beforeSince = dayBack(windowBeforeDaysBack(days));
+  const coversBefore = fetchedSince <= beforeSince;
 
   const developers = histories.map((history) => {
     const read = history.map((events) => ({
@@ -90,7 +92,9 @@ export function wholesaleWatch(
     return {
       edited: current.filter((s) => s.edits > 0 && s.labeled > 0),
       now: wholesaleSessions(current),
-      before: wholesaleSessions(read.filter((s) => s.day >= beforeSince && s.day < since)),
+      before: coversBefore
+        ? wholesaleSessions(read.filter((s) => s.day >= beforeSince && s.day < since))
+        : [],
     };
   });
   const edited = developers.flatMap((d) => d.edited);

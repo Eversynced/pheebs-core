@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { repertoireSection } from "../src/repertoire.js";
+import { teamSince } from "../src/team.js";
 import { teamRepertoire } from "../src/team-repertoire.js";
 
 // A Monday. The window opens on 09-22; a client first seen by 09-21 is observable for a full window.
@@ -31,6 +32,7 @@ function active(fields: Fields = {}): Fields[] {
   ];
 }
 
+const base = { today: TODAY, since: teamSince(30, TODAY) };
 const nobodyWithheld = () => false;
 const only =
   (...names: string[]) =>
@@ -45,7 +47,7 @@ describe("teamRepertoire", () => {
       ["cy", active()],
       ["di", active()],
     ]);
-    const section = teamRepertoire(events, { today: TODAY, withheld: only("cy", "di") });
+    const section = teamRepertoire(events, { ...base, withheld: only("cy", "di") });
     if (!section.enabled) throw new Error("expected an enabled section");
 
     const funnel = section.adoption_funnel;
@@ -82,7 +84,7 @@ describe("teamRepertoire", () => {
     );
 
     const section = teamRepertoire(events, {
-      today: TODAY,
+      ...base,
       withheld: nobodyWithheld,
       windows: only("al"),
     });
@@ -112,7 +114,7 @@ describe("teamRepertoire", () => {
       ["bea", active()],
       ["cy", active()],
     ]);
-    expect(teamRepertoire(one, { today: TODAY, withheld: only("cy") })).toMatchObject({
+    expect(teamRepertoire(one, { ...base, withheld: only("cy") })).toMatchObject({
       enabled: true,
       adoption_funnel: { enabled: false, reason: "insufficient_data" },
     });
@@ -123,7 +125,7 @@ describe("teamRepertoire", () => {
       ["bea", active()],
       ["cy", []],
     ]);
-    expect(teamRepertoire(idle, { today: TODAY, withheld: only("cy") })).toMatchObject({
+    expect(teamRepertoire(idle, { ...base, withheld: only("cy") })).toMatchObject({
       adoption_funnel: { enabled: true },
     });
   });
@@ -134,7 +136,7 @@ describe("teamRepertoire", () => {
       ["cy", active()],
       ["di", active()],
     ]);
-    const section = teamRepertoire(events, { today: TODAY, withheld: only("cy", "di") });
+    const section = teamRepertoire(events, { ...base, withheld: only("cy", "di") });
     expect(section).toMatchObject({
       enabled: true,
       practice_heatmap: { enabled: false, reason: "insufficient_data" },
@@ -152,7 +154,7 @@ describe("teamRepertoire", () => {
         ],
       ],
     ]);
-    expect(teamRepertoire(events, { today: TODAY, withheld: nobodyWithheld })).toEqual({
+    expect(teamRepertoire(events, { ...base, withheld: nobodyWithheld })).toEqual({
       enabled: false,
       reason: "insufficient_data",
     });
@@ -186,7 +188,7 @@ describe("teamRepertoire", () => {
         ],
       ],
     ]);
-    const section = teamRepertoire(events, { today: TODAY, withheld: nobodyWithheld });
+    const section = teamRepertoire(events, { ...base, withheld: nobodyWithheld });
     expect(section).toMatchObject({
       team_stats: {
         enabled: true,
@@ -223,7 +225,7 @@ describe("teamRepertoire", () => {
       ],
       ["bea", [...active(), mcp("acme/app")]],
     ]);
-    const section = teamRepertoire(events, { today: TODAY, withheld: nobodyWithheld });
+    const section = teamRepertoire(events, { ...base, withheld: nobodyWithheld });
     expect(section).toMatchObject({
       team_stats: {
         repos: 2,
@@ -252,7 +254,7 @@ describe("teamRepertoire", () => {
       ],
       ["bea", [...active(), call("search_files", { mcp_server_name: "figma-desktop" })]],
     ]);
-    const section = teamRepertoire(events, { today: TODAY, withheld: nobodyWithheld });
+    const section = teamRepertoire(events, { ...base, withheld: nobodyWithheld });
     if (!section.enabled || !section.team_stats.enabled) throw new Error("expected team stats");
     expect(section.team_stats.connectors).toEqual([
       { name: "Figma", engineers: 2, reads: true, writes: false },
@@ -266,7 +268,7 @@ describe("teamRepertoire", () => {
       ["bea", [ev(WEEKS[3], "session_started", { ai_tool: "__proto__" })]],
       ["al", active()],
     ]);
-    const section = teamRepertoire(events, { today: TODAY, withheld: nobodyWithheld });
+    const section = teamRepertoire(events, { ...base, withheld: nobodyWithheld });
     if (!section.enabled || !section.team_stats.enabled) throw new Error("expected team stats");
     expect(section.team_stats).toHaveProperty("skill_reuse");
   });
@@ -277,7 +279,7 @@ describe("teamRepertoire", () => {
       ["al", [...active(codex), ev(WEEKS[3], "prompt_submitted", codex)]],
       ["bea", active(codex)],
     ]);
-    const section = teamRepertoire(events, { today: TODAY, withheld: nobodyWithheld });
+    const section = teamRepertoire(events, { ...base, withheld: nobodyWithheld });
     if (!section.enabled || !section.team_stats.enabled) throw new Error("expected team stats");
     expect(section.team_stats).not.toHaveProperty("skill_reuse");
     expect(section.team_stats).toHaveProperty("subagent_reuse");

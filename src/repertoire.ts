@@ -52,7 +52,8 @@ type Flag =
   | "md6_open";
 type Values = "md1_models" | "md3_efforts" | "md5_modes" | "ar3_commands" | "mc2_servers";
 
-interface ClientVersion {
+/** One client version a developer ran, and the first UTC day it was seen. */
+export interface ClientVersion {
   ai_tool: string;
   version: string;
   first_day: string;
@@ -656,13 +657,19 @@ interface Window {
 }
 
 // Rows that are not events, or carry no usable time, are skipped rather than guessed at.
-function readWindow(rows: unknown[], today: Date): Window {
+function readWindow(rows: unknown[], today: Date, known: readonly ClientVersion[] = []): Window {
   const since = windowStart(today);
 
   const timed: Timed[] = [];
   // Not windowed and not limited to sessions: a detector is observable from the first day a
   // qualifying client was seen, which can be long before the window opens.
   const firstSeen = new Map<string, ClientVersion>();
+  const sawVersion = (client: ClientVersion) => {
+    const key = `${client.ai_tool}|${client.version}`;
+    const seen = firstSeen.get(key);
+    if (!seen || client.first_day < seen.first_day) firstSeen.set(key, client);
+  };
+  for (const client of known) sawVersion(client);
   for (const value of rows) {
     if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
     const row = value as Row;
@@ -671,12 +678,7 @@ function readWindow(rows: unknown[], today: Date): Window {
     const day = isoDay(new Date(at));
 
     const version = filled(row, "version");
-    if (version) {
-      const ai_tool = field(row, "ai_tool") ?? "";
-      const key = `${ai_tool}|${version}`;
-      const seen = firstSeen.get(key);
-      if (!seen || day < seen.first_day) firstSeen.set(key, { ai_tool, version, first_day: day });
-    }
+    if (version) sawVersion({ ai_tool: field(row, "ai_tool") ?? "", version, first_day: day });
     if (inSession(row)) timed.push({ row, at, day });
   }
 
@@ -709,13 +711,17 @@ export function practiceStatesOf(
   return practiceStates(days, versions, today, windows);
 }
 
-/** The `repertoire` section as the contract shapes it, over every row of the log. */
+/**
+ * The `repertoire` section as the contract shapes it, over every row of the log. `known` adds
+ * first-seen client versions from before the rows begin; the earliest day wins.
+ */
 export function repertoireSection(
   rows: unknown[],
   today: Date,
   windows = false,
+  known: readonly ClientVersion[] = [],
 ): RepertoireSection {
-  const { windowed, days, versions, undecided } = readWindow(rows, today);
+  const { windowed, days, versions, undecided } = readWindow(rows, today, known);
   // No sessions is not zero sessions' worth of practice: there is nothing to say yet.
   if (windowed.length === 0) return { enabled: false, reason: "insufficient_data" };
 
