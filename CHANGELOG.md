@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.7.0](https://github.com/Eversynced/pheebs-core/compare/pheebs-core-v0.6.0...pheebs-core-v0.7.0) (2026-12-31)
+
+
+### Features
+
+* add the team dollar savings to the judgement section ([be72981](https://github.com/Eversynced/pheebs-core/commit/be72981367cfae34acc1d87851873a04d9a5c041))
+* add the team dollar savings to the judgement section ([6567f95](https://github.com/Eversynced/pheebs-core/commit/6567f955a6e6d9f01f7ceb61c89706a9282c9b0d))
+* add the team wholesale watch to the judgement section ([56fd75c](https://github.com/Eversynced/pheebs-core/commit/56fd75c6d1977fb98b6a00aa075e374f5cb9a145))
+* add the team wholesale watch to the judgement section ([7a37226](https://github.com/Eversynced/pheebs-core/commit/7a37226dc38306d6fa735794e2fcc72857ea60c9))
+* **team:** read only the history the caller fetched ([74194f9](https://github.com/Eversynced/pheebs-core/commit/74194f9cb44a802132a8efd6796e3bd3c39f469f))
+* **team:** read only the history the caller fetched ([0dc9696](https://github.com/Eversynced/pheebs-core/commit/0dc96962e952c97ddccd8372ea382838232f68b6))
+
+
+### Bug Fixes
+
+* name only shared text codebase ids in the wholesale repo rows ([70b07f5](https://github.com/Eversynced/pheebs-core/commit/70b07f579f445658a64605ee07ab5ed86f5f5157))
+* size usage rows without spreading them and describe the dollar savings once ([65a7a29](https://github.com/Eversynced/pheebs-core/commit/65a7a29b6bb58bc62fb64e5d62c2845930945bcb))
+
 ## [0.6.0](https://github.com/Eversynced/pheebs-core/compare/pheebs-core-v0.5.0...pheebs-core-v0.6.0) (2026-12-30)
 
 
